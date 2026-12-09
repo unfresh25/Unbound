@@ -45,17 +45,22 @@ jobs:
           mkdir -p deps/mingw deps/libs
           tar -xJf mingw.tar.xz -C deps/mingw --strip-components=1
           tar -xJf libs.tar.xz -C deps/libs
-          echo "GL=$PWD/deps/libs/Wine Staging.app/Contents/Resources/wine/lib" >> "$GITHUB_ENV"
+          ln -s "$PWD/deps/libs/Wine Staging.app/Contents/Resources/wine/lib" deps/x64lib  # no spaces in -L paths
+          echo "GL=$PWD/deps/x64lib" >> "$GITHUB_ENV"
 
       - name: Configure (x86_64 under Rosetta)
         working-directory: sources/wine
         run: |
           mkdir build && cd build
           arch -x86_64 /bin/bash -euo pipefail -c '
-            export PATH="$(brew --prefix bison)/bin:'"$PWD"'/../../../deps/mingw/bin:$PATH"
+            # llvm-mingw ships its own clang: keep it last in PATH and use Apple clang explicitly.
+            export PATH="$(brew --prefix bison)/bin:$PATH:'"$PWD"'/../../../deps/mingw/bin"
             HB="$(brew --prefix)"
+            # The prebuilt libs have bare install names configure cannot parse; use the names Wine should dlopen.
+            export ac_cv_lib_soname_SDL2=libSDL2-2.0.0.dylib ac_cv_lib_soname_freetype=libfreetype.6.dylib \
+              ac_cv_lib_soname_gnutls=libgnutls.30.dylib ac_cv_lib_soname_vulkan=libvulkan.1.dylib
             ../configure \
-              CC="clang -arch x86_64" CXX="clang++ -arch x86_64" \
+              CC="/usr/bin/clang -arch x86_64" CXX="/usr/bin/clang++ -arch x86_64" \
               x86_64_CC=x86_64-w64-mingw32-clang i386_CC=i686-w64-mingw32-clang \
               LDFLAGS="-L$GL" \
               FREETYPE_CFLAGS="-I$HB/include/freetype2" FREETYPE_LIBS="-L$GL -lfreetype" \
@@ -74,7 +79,7 @@ jobs:
 
       - name: Build
         working-directory: sources/wine/build
-        run: arch -x86_64 /bin/bash -c 'export PATH="'"$PWD"'/../../../deps/mingw/bin:$PATH"; make -j"$(sysctl -n hw.logicalcpu)"'
+        run: arch -x86_64 /bin/bash -c 'export PATH="$PATH:'"$PWD"'/../../../deps/mingw/bin"; make -j"$(sysctl -n hw.logicalcpu)"'
 
       - name: Install and add libraries
         run: |
