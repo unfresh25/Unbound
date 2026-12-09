@@ -88,7 +88,8 @@ jobs:
       - name: Install and add libraries
         run: |
           OUT="$PWD/out/wine"
-          arch -x86_64 make -C sources/wine/build install DESTDIR="$OUT" >/dev/null
+          # install also builds import libs, which needs llvm-mingw's dlltool on PATH
+          arch -x86_64 /bin/bash -c 'export PATH="$(brew --prefix bison)/bin:$PATH:'"$PWD"'/deps/mingw/bin"; make -C sources/wine/build install DESTDIR="'"$OUT"'"' >/dev/null
           for f in "$GL"/*.dylib; do cp -a "$f" "$OUT/lib/"; done
           echo "CrossOver ${CX_VERSION} ($(cat sources/wine/VERSION)) build ${BUILD_REV}" > "$OUT/UNBOUND_VERSION"
           if grep -rlE "/opt/homebrew|/usr/local/(opt|Cellar)" "$OUT/lib" "$OUT/bin" 2>/dev/null | head; then
