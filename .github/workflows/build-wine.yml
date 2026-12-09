@@ -1,0 +1,109 @@
+name: Build Wine (CrossOver sources)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Create a GitHub release with the result"
+        type: boolean
+        default: false
+
+env:
+  CX_VERSION: "26.3.0"
+  CX_SHA256: "ac99c8ca4b3848f3e81784135f023df266b61c2345726ea55a50b3e030dd6872"
+  BUILD_REV: "1"
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          brew update >/dev/null
+          brew install bison mingw-w64 pkgconfig gettext freetype gnutls sdl2 molten-vk ccache
+
+      - name: Download CrossOver sources
+        run: |
+          curl -fsSL -A "Mozilla/5.0" -o cx.tar.gz \
+            "https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz"
+          echo "${CX_SHA256}  cx.tar.gz" | shasum -a 256 -c -
+          tar -xzf cx.tar.gz sources/wine
+
+      - name: Configure
+        working-directory: sources/wine
+        run: |
+          export PATH="$(brew --prefix bison)/bin:$(brew --prefix gettext)/bin:$PATH"
+          mkdir build && cd build
+          ../configure \
+            CC="ccache clang" CXX="ccache clang++" \
+            x86_64_CC="ccache x86_64-w64-mingw32-gcc" i386_CC="ccache i686-w64-mingw32-gcc" \
+            --prefix=/ \
+            --enable-archs=i386,x86_64 \
+            --disable-tests \
+            --disable-winebth_sys \
+            --with-mingw \
+            --with-coreaudio --with-freetype --with-gettext --with-gnutls --with-sdl --with-vulkan --with-opencl \
+            --without-alsa --without-capi --without-cups --without-dbus --without-ffmpeg --without-gettextpo \
+            --without-gphoto --without-gssapi --without-gstreamer --without-inotify --without-krb5 \
+            --without-netapi --without-opengl --without-oss --without-pcap --without-pcsclite --without-pulse \
+            --without-sane --without-udev --without-usb --without-v4l2 --without-wayland --without-x
+          grep -E "^(configure: WARNING|configure: libraries)" config.log | tail -20 || true
+
+      - name: Build
+        working-directory: sources/wine/build
+        run: make -j"$(sysctl -n hw.logicalcpu)"
+
+      - name: Install and bundle libraries
+        run: |
+          OUT="$PWD/out/wine"
+          make -C sources/wine/build install DESTDIR="$PWD/out/staging" >/dev/null
+          mv out/staging out/wine
+          ln -sf wine "$OUT/bin/wine64" 2>/dev/null || true
+          B=/usr/local/opt
+          scripts/bundle-dylibs.sh "$OUT" \
+            $B/freetype/lib/libfreetype.6.dylib \
+            $B/gnutls/lib/libgnutls.30.dylib \
+            $B/sdl2/lib/libSDL2-2.0.0.dylib \
+            $B/molten-vk/lib/libMoltenVK.dylib
+          cp "$OUT/lib/libMoltenVK.dylib" "$OUT/lib/libvulkan.1.dylib"
+          echo "CrossOver ${CX_VERSION} (Wine $(cat sources/wine/VERSION | awk '{print $3}')) build ${BUILD_REV}" > "$OUT/UNBOUND_VERSION"
+          xattr -cr "$OUT"
+
+      - name: Smoke test
+        run: |
+          OUT="$PWD/out/wine"
+          export WINEPREFIX="$RUNNER_TEMP/prefix" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
+          export DYLD_FALLBACK_LIBRARY_PATH="$OUT/lib:/usr/lib"
+          "$OUT/bin/wine" wineboot --init
+          "$OUT/bin/wine" cmd /c echo unbound-ok | tee out.txt
+          grep -q unbound-ok out.txt
+          "$OUT/bin/wineserver" -k || true
+
+      - name: Package
+        run: |
+          NAME="wine-cx-${CX_VERSION}-${BUILD_REV}-macos-x64.tar.xz"
+          tar -cJf "$NAME" -C out wine
+          shasum -a 256 "$NAME" | tee "$NAME.sha256"
+          echo "ASSET=$NAME" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wine-cx-${{ env.CX_VERSION }}-${{ env.BUILD_REV }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
+
+      - name: Release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="wine-cx-${CX_VERSION}-${BUILD_REV}"
+          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --target "$GITHUB_SHA" \
+            --title "Wine (CrossOver ${CX_VERSION}) build ${BUILD_REV}" \
+            --notes "Wine compiled from CodeWeavers' CrossOver ${CX_VERSION} sources (LGPL). Source: https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz (sha256 ${CX_SHA256}). Build recipe: .github/workflows/build-wine.yml. Does not include D3DMetal."
