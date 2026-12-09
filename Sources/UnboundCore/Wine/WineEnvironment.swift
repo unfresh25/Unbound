@@ -1,0 +1,25 @@
+import Foundation
+
+public enum WineEnvironment {
+    /// Environment for running Wine in `prefix`. `backend` must already be resolved.
+    public static func make(wine: WineInstallation, prefix: URL, backend: GraphicsBackend,
+                            base: [String: String]) -> [String: String] {
+        var env = base
+        env["WINEPREFIX"] = prefix.path
+        env["WINEDEBUG"] = "-all"
+        env["WINEESYNC"] = "1"
+        let bin = wine.root.appending(path: "bin").path
+        env["PATH"] = [bin, base["PATH"]].compactMap { $0 }.joined(separator: ":")
+        env["LANG"] = base["LANG"] ?? "es_ES.UTF-8"
+        switch backend {
+        case .dxvk:
+            env["WINEDLLOVERRIDES"] = "d3d9,d3d10core,d3d11,dxgi=n,b"
+            env["DXVK_ASYNC"] = "1"
+        case .wined3d:
+            env["WINEDLLOVERRIDES"] = "d3d9,d3d10core,d3d11,dxgi=b"
+        case .d3dMetal, .automatic:
+            break
+        }
+        return env
+    }
+}

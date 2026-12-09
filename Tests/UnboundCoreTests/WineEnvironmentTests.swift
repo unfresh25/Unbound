@@ -1,0 +1,38 @@
+import Foundation
+import Testing
+@testable import UnboundCore
+
+@Suite struct WineEnvironmentTests {
+    @Test func automaticPrefersDxvkWhenInstalled() {
+        #expect(GraphicsBackend.automatic.resolved(dxvkInstalled: true, d3dMetalAvailable: false) == .dxvk)
+        #expect(GraphicsBackend.automatic.resolved(dxvkInstalled: false, d3dMetalAvailable: false) == .wined3d)
+        #expect(GraphicsBackend.dxvk.resolved(dxvkInstalled: false, d3dMetalAvailable: false) == .wined3d)
+        #expect(GraphicsBackend.automatic.resolved(dxvkInstalled: true, d3dMetalAvailable: true) == .d3dMetal)
+        #expect(GraphicsBackend.wined3d.resolved(dxvkInstalled: true, d3dMetalAvailable: true) == .wined3d)
+    }
+
+    @Test func installationPaths() {
+        let w = WineInstallation(root: URL(filePath: "/R/wine"))
+        #expect(w.wine == URL(filePath: "/R/wine/bin/wine"))
+        #expect(w.wineserver == URL(filePath: "/R/wine/bin/wineserver"))
+    }
+
+    @Test func dxvkEnvironment() {
+        let w = WineInstallation(root: URL(filePath: "/R/Wine Staging.app/wine"))
+        let env = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: ["PATH": "/usr/bin"])
+        #expect(env["WINEPREFIX"] == "/B/x")
+        #expect(env["WINEDEBUG"] == "-all")
+        #expect(env["WINEDLLOVERRIDES"] == "d3d9,d3d10core,d3d11,dxgi=n,b")
+        #expect(env["DXVK_ASYNC"] == "1")
+        #expect(env["WINEESYNC"] == "1")
+        #expect(env["PATH"] == "/R/Wine Staging.app/wine/bin:/usr/bin")
+        #expect(env["LANG"] == "es_ES.UTF-8")
+    }
+
+    @Test func wined3dEnvironment() {
+        let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .wined3d, base: ["LANG": "en_US.UTF-8"])
+        #expect(env["WINEDLLOVERRIDES"] == "d3d9,d3d10core,d3d11,dxgi=b")
+        #expect(env["DXVK_ASYNC"] == nil)
+        #expect(env["LANG"] == "en_US.UTF-8")
+    }
+}

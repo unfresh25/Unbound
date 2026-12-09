@@ -69,3 +69,7 @@ final class FakeDownloader: Downloader, @unchecked Sendable {
         progress(1)
     }
 }
+
+extension WineInstallation {
+    static let fake = WineInstallation(root: URL(filePath: "/fake/wine"))
+}
