@@ -12,6 +12,7 @@ Fecha: 2026-12-09 · Equipo: Mac mini M4, macOS 26.7.3, Rosetta 2 instalado.
 | …con `-cef-disable-gpu-compositing -cef-disable-sandbox` | ❌ | Igual |
 | …añadiendo `-cef-disable-gpu` | ❌ | Igual |
 | …con Wine Devel 11.23 (Gcenx) | ❌ | Igual |
+| …con motor de Sikarugir basado en CrossOver 24.0.7 | ⚠️ sin resultado | Necesita las librerías de su plantilla (libinotify, FreeType). Con ellas arranca el bottle, pero el instalador de Steam se colgó. Se dejó de lado |
 | Steam login / tienda / descarga | ⏸ | Bloqueado por la ventana invisible |
 | Just Volleyball (wined3d / DXVK, mando, online) | ⏸ | Bloqueado |
 | Hollow Knight nativo vía Steam de Mac | ⏸ | Steam de Mac no está instalado en este equipo |
