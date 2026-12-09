@@ -79,7 +79,7 @@ jobs:
 
       - name: Build
         working-directory: sources/wine/build
-        run: arch -x86_64 /bin/bash -c 'export PATH="$PATH:'"$PWD"'/../../../deps/mingw/bin"; make -j"$(sysctl -n hw.logicalcpu)"'
+        run: arch -x86_64 /bin/bash -c 'export PATH="$(brew --prefix bison)/bin:$PATH:'"$PWD"'/../../../deps/mingw/bin"; make -j"$(sysctl -n hw.logicalcpu)"'
 
       - name: Install and add libraries
         run: |
