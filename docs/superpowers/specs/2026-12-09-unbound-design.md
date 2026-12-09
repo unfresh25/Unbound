@@ -87,7 +87,7 @@ Maqueta de referencia: diseño "C + mando" (inicio con lo último jugado en gran
 
 ```
 ┌───────────────────────────────────────────────┐
-│ ● ● ●     [LB] Inicio  Juegos  Apps  Añadir [RB]│
+│ ● ● ●     Inicio  Juegos  Apps  Añadir        │
 │                                               │
 │  (fondo: arte del juego enfocado)             │
 │  [Jugado hace 2 h]                            │
