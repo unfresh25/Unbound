@@ -11,6 +11,8 @@ public enum WineEnvironment {
         let bin = wine.root.appending(path: "bin").path
         env["PATH"] = [bin, base["PATH"]].compactMap { $0 }.joined(separator: ":")
         env["LANG"] = base["LANG"] ?? "es_ES.UTF-8"
+        // Wine dlopens FreeType, GnuTLS, SDL2 and MoltenVK by name; ours are bundled in <root>/lib.
+        env["DYLD_FALLBACK_LIBRARY_PATH"] = wine.root.appending(path: "lib").path + ":/usr/lib"
         switch backend {
         case .dxvk:
             env["WINEDLLOVERRIDES"] = "d3d9,d3d10core,d3d11,dxgi=n,b"

@@ -35,4 +35,10 @@ import Testing
         #expect(env["DXVK_ASYNC"] == nil)
         #expect(env["LANG"] == "en_US.UTF-8")
     }
+
+    @Test func bundledLibrariesComeFirst() {
+        let w = WineInstallation(root: URL(filePath: "/R/wine"))
+        let env = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .wined3d, base: [:])
+        #expect(env["DYLD_FALLBACK_LIBRARY_PATH"] == "/R/wine/lib:/usr/lib")
+    }
 }
