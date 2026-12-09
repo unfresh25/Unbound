@@ -1,9 +1,13 @@
 name: Build Wine (CrossOver sources)
 
+# Builds an x86_64 Wine from CodeWeavers' CrossOver sources on an Apple Silicon runner under
+# Rosetta. Homebrew only supplies arch-independent headers and build tools; the x86_64 runtime
+# libraries (FreeType, GnuTLS, SDL2, MoltenVK…) come from Gcenx's pinned Wine 11.23 build.
+
 on:
   push:
     branches: [fase-1]
-    paths: [".github/workflows/build-wine.yml", "scripts/bundle-dylibs.sh"]
+    paths: [".github/workflows/build-wine.yml"]
   workflow_dispatch:
     inputs:
       publish:
@@ -14,68 +18,73 @@ on:
 env:
   CX_VERSION: "26.3.0"
   CX_SHA256: "ac99c8ca4b3848f3e81784135f023df266b61c2345726ea55a50b3e030dd6872"
+  LIBS_URL: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.23/wine-staging-11.23-macos-x64.tar.xz"
+  LIBS_SHA256: "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63"
+  MINGW_URL: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-macos-universal.tar.xz"
+  MINGW_SHA256: "cbf33e0d169989c45f250c01e22f6db85471def1c53474a9b408419de2f2e4fa"
   BUILD_REV: "1"
 
 jobs:
   build:
-    runs-on: macos-15-intel
-    timeout-minutes: 300
+    runs-on: macos-15
+    timeout-minutes: 240
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install build dependencies
+      - name: Tools and headers
         run: |
-          brew update >/dev/null
-          brew install bash bison mingw-w64 pkgconfig gettext freetype gnutls sdl2 molten-vk ccache
-
-      - name: Download CrossOver sources
-        run: |
-          curl -fsSL -A "Mozilla/5.0" -o cx.tar.gz \
-            "https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz"
-          echo "${CX_SHA256}  cx.tar.gz" | shasum -a 256 -c -
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          brew install bison freetype gnutls sdl2
+          fetch() { curl -fsSL -A "Mozilla/5.0" -o "$2" "$1"; echo "$3  $2" | shasum -a 256 -c -; }
+          fetch "https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz" cx.tar.gz "$CX_SHA256"
+          fetch "$LIBS_URL" libs.tar.xz "$LIBS_SHA256"
+          fetch "$MINGW_URL" mingw.tar.xz "$MINGW_SHA256"
           tar -xzf cx.tar.gz sources/wine
+          mkdir -p deps/mingw deps/libs
+          tar -xJf mingw.tar.xz -C deps/mingw --strip-components=1
+          tar -xJf libs.tar.xz -C deps/libs
+          echo "GL=$PWD/deps/libs/Wine Staging.app/Contents/Resources/wine/lib" >> "$GITHUB_ENV"
 
-      - name: Configure
+      - name: Configure (x86_64 under Rosetta)
         working-directory: sources/wine
         run: |
-          export PATH="$(brew --prefix bison)/bin:$(brew --prefix gettext)/bin:$PATH"
           mkdir build && cd build
-          ../configure \
-            CC="ccache clang" CXX="ccache clang++" \
-            x86_64_CC="ccache x86_64-w64-mingw32-gcc" i386_CC="ccache i686-w64-mingw32-gcc" \
-            --prefix=/ \
-            --enable-archs=i386,x86_64 \
-            --disable-tests \
-            --disable-winebth_sys \
-            --with-mingw \
-            --with-coreaudio --with-freetype --with-gettext --with-gnutls --with-sdl --with-vulkan --with-opencl \
-            --without-alsa --without-capi --without-cups --without-dbus --without-ffmpeg --without-gettextpo \
-            --without-gphoto --without-gssapi --without-gstreamer --without-inotify --without-krb5 \
-            --without-netapi --without-opengl --without-oss --without-pcap --without-pcsclite --without-pulse \
-            --without-sane --without-udev --without-usb --without-v4l2 --without-wayland --without-x
-          grep -E "^(configure: WARNING|configure: libraries)" config.log | tail -20 || true
+          arch -x86_64 /bin/bash -euo pipefail -c '
+            export PATH="$(brew --prefix bison)/bin:'"$PWD"'/../../../deps/mingw/bin:$PATH"
+            HB="$(brew --prefix)"
+            ../configure \
+              CC="clang -arch x86_64" CXX="clang++ -arch x86_64" \
+              x86_64_CC=x86_64-w64-mingw32-clang i386_CC=i686-w64-mingw32-clang \
+              LDFLAGS="-L$GL" \
+              FREETYPE_CFLAGS="-I$HB/include/freetype2" FREETYPE_LIBS="-L$GL -lfreetype" \
+              GNUTLS_CFLAGS="-I$HB/include" GNUTLS_LIBS="-L$GL -lgnutls" \
+              SDL2_CFLAGS="-I$HB/include/SDL2" SDL2_LIBS="-L$GL -lSDL2" \
+              --prefix=/ \
+              --enable-archs=i386,x86_64 \
+              --disable-tests --disable-winebth_sys \
+              --with-mingw --with-coreaudio --with-freetype --with-gnutls --with-sdl --with-vulkan --with-opencl \
+              --without-alsa --without-capi --without-cups --without-dbus --without-ffmpeg --without-gettext \
+              --without-gettextpo --without-gphoto --without-gssapi --without-gstreamer --without-inotify \
+              --without-krb5 --without-netapi --without-opengl --without-oss --without-pcap --without-pcsclite \
+              --without-pulse --without-sane --without-udev --without-usb --without-v4l2 --without-wayland --without-x
+          '
+          grep -iE "^configure: (WARNING|libraries)|won.t be supported" config.log | tail -30 || true
 
       - name: Build
         working-directory: sources/wine/build
-        run: make -j"$(sysctl -n hw.logicalcpu)"
+        run: arch -x86_64 /bin/bash -c 'export PATH="'"$PWD"'/../../../deps/mingw/bin:$PATH"; make -j"$(sysctl -n hw.logicalcpu)"'
 
-      - name: Install and bundle libraries
+      - name: Install and add libraries
         run: |
           OUT="$PWD/out/wine"
-          make -C sources/wine/build install DESTDIR="$PWD/out/staging" >/dev/null
-          mv out/staging out/wine
-          ln -sf wine "$OUT/bin/wine64" 2>/dev/null || true
-          B=/usr/local/opt
-          scripts/bundle-dylibs.sh "$OUT" \
-            $B/freetype/lib/libfreetype.6.dylib \
-            $B/gnutls/lib/libgnutls.30.dylib \
-            $B/sdl2/lib/libSDL2-2.0.0.dylib \
-            $B/molten-vk/lib/libMoltenVK.dylib
-          cp "$OUT/lib/libMoltenVK.dylib" "$OUT/lib/libvulkan.1.dylib"
-          echo "CrossOver ${CX_VERSION} (Wine $(cat sources/wine/VERSION | awk '{print $3}')) build ${BUILD_REV}" > "$OUT/UNBOUND_VERSION"
-          xattr -cr "$OUT"
+          arch -x86_64 make -C sources/wine/build install DESTDIR="$OUT" >/dev/null
+          for f in "$GL"/*.dylib; do cp -a "$f" "$OUT/lib/"; done
+          echo "CrossOver ${CX_VERSION} ($(cat sources/wine/VERSION)) build ${BUILD_REV}" > "$OUT/UNBOUND_VERSION"
+          if grep -rlE "/opt/homebrew|/usr/local/(opt|Cellar)" "$OUT/lib" "$OUT/bin" 2>/dev/null | head; then
+            echo "::error::build references Homebrew paths"; exit 1
+          fi
 
       - name: Smoke test
         run: |
@@ -109,4 +118,4 @@ jobs:
           TAG="wine-cx-${CX_VERSION}-${BUILD_REV}"
           gh release create "$TAG" "$ASSET" "$ASSET.sha256" --target "$GITHUB_SHA" \
             --title "Wine (CrossOver ${CX_VERSION}) build ${BUILD_REV}" \
-            --notes "Wine compiled from CodeWeavers' CrossOver ${CX_VERSION} sources (LGPL). Source: https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz (sha256 ${CX_SHA256}). Build recipe: .github/workflows/build-wine.yml. Does not include D3DMetal."
+            --notes "Wine compiled from CodeWeavers' CrossOver ${CX_VERSION} sources (LGPL): https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz (sha256 ${CX_SHA256}). Bundled x86_64 libraries come from Gcenx's Wine 11.23 build (${LIBS_URL}). Recipe: .github/workflows/build-wine.yml. Does not include D3DMetal."
