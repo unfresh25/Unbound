@@ -1,0 +1,27 @@
+import Foundation
+import Testing
+@testable import UnboundCore
+
+@Suite struct AppPathsTests {
+    @Test func layoutUnderRoot() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let p = AppPaths(root: root)
+        #expect(p.runtimes == root.appending(path: "Runtimes"))
+        #expect(p.bottles == root.appending(path: "Bottles"))
+        #expect(p.logs == root.appending(path: "Logs"))
+        #expect(p.downloads == root.appending(path: "Downloads"))
+        #expect(p.bottle("abc") == root.appending(path: "Bottles/abc"))
+        #expect(p.runtime("w") == root.appending(path: "Runtimes/w"))
+        try p.createDirectories()
+        #expect(FileManager.default.fileExists(atPath: p.bottles.path))
+    }
+
+    @Test func standardRoot() {
+        #expect(AppPaths.standard.root.path.hasSuffix("Library/Application Support/Unbound"))
+    }
+
+    @Test func rosettaCheckReportsInstalledOnThisMac() {
+        // Dev machine has Rosetta (verified during planning).
+        #expect(SystemCheck.rosettaInstalled())
+    }
+}
