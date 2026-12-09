@@ -1,6 +1,9 @@
 name: Build Wine (CrossOver sources)
 
 on:
+  push:
+    branches: [fase-1]
+    paths: [".github/workflows/build-wine.yml", "scripts/bundle-dylibs.sh"]
   workflow_dispatch:
     inputs:
       publish:
@@ -25,7 +28,7 @@ jobs:
       - name: Install build dependencies
         run: |
           brew update >/dev/null
-          brew install bison mingw-w64 pkgconfig gettext freetype gnutls sdl2 molten-vk ccache
+          brew install bash bison mingw-w64 pkgconfig gettext freetype gnutls sdl2 molten-vk ccache
 
       - name: Download CrossOver sources
         run: |
