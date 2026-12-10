@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Plays a game's store trailer once, muted, filling its frame. `onReady` fires when the first
 /// frame can be shown; `onEnd` fires once, when the video finishes or can't be played (an expired
-/// link, no network, or nothing to show within a few seconds).
+/// link, no network, nothing to show within a few seconds, or stuck waiting for data).
 struct TrailerView: NSViewRepresentable {
     let url: URL
     let onReady: () -> Void
@@ -34,6 +34,9 @@ struct TrailerView: NSViewRepresentable {
 final class TrailerPlayerView: NSView {
     /// Long enough for HLS to start on a slow connection; past it, the trailer counts as failed.
     private static let readyTimeout: Duration = .seconds(10)
+    /// Once it has shown a frame, how long it may sit frozen waiting for data (the network
+    /// dropped) before the art comes back.
+    private static let stallTimeout: Duration = .seconds(4)
 
     var onReady: () -> Void = {}
     var onEnd: () -> Void = {}
@@ -43,8 +46,11 @@ final class TrailerPlayerView: NSView {
     private let playerLayer = AVPlayerLayer()
     private var readyObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
+    private var playbackObservation: NSKeyValueObservation?
     private var observers: [NSObjectProtocol] = []
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var timeout: Task<Void, Never>?
+    private var stallTimeout: Task<Void, Never>?
     private var isReady = false
     private var ended = false
 
@@ -84,6 +90,10 @@ final class TrailerPlayerView: NSView {
             guard item.status == .failed else { return }
             Task { @MainActor in self?.finish() }
         }
+        playbackObservation = player.observe(\.timeControlStatus, options: [.new]) { @Sendable [weak self] player, _ in
+            let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+            Task { @MainActor in self?.playbackChanged(waiting: waiting) }
+        }
         let center = NotificationCenter.default
         for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification] {
             observers.append(center.addObserver(forName: name, object: item, queue: .main) { [weak self] _ in
@@ -91,6 +101,10 @@ final class TrailerPlayerView: NSView {
             })
         }
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stop() }
+        })
+        // The app can stay active while the display sleeps.
+        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stop() }
         })
         timeout = Task { [weak self] in
@@ -107,10 +121,15 @@ final class TrailerPlayerView: NSView {
     func stop() {
         timeout?.cancel()
         timeout = nil
+        stallTimeout?.cancel()
+        stallTimeout = nil
         readyObservation = nil
         statusObservation = nil
+        playbackObservation = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        workspaceObservers = []
         player.pause()
         player.replaceCurrentItem(with: nil)
     }
@@ -125,6 +144,23 @@ final class TrailerPlayerView: NSView {
         timeout?.cancel()
         timeout = nil
         onReady()
+        playbackChanged(waiting: player.timeControlStatus == .waitingToPlayAtSpecifiedRate)
+    }
+
+    /// Before the first frame the ready timeout covers waiting; after it, a stall that lasts
+    /// counts as a failure, and playing again cancels the count.
+    private func playbackChanged(waiting: Bool) {
+        guard isReady, !ended, player.currentItem != nil else { return }
+        guard waiting else {
+            stallTimeout?.cancel()
+            stallTimeout = nil
+            return
+        }
+        guard stallTimeout == nil else { return }
+        stallTimeout = Task { [weak self] in
+            do { try await Task.sleep(for: Self.stallTimeout) } catch { return }
+            self?.finish()
+        }
     }
 
     /// The end and every failure land here, once.

@@ -10,6 +10,8 @@ import UnboundCore
 @Observable
 final class InputController {
     var onAction: (ConsoleAction) -> Void = { _ in }
+    /// Any button, trigger or stick on the pad, mapped to an action or not (stick drift excluded).
+    var onAnyInput: () -> Void = {}
     private(set) var controllerConnected = false
 
     @ObservationIgnored private var controller: GCController?
@@ -20,6 +22,11 @@ final class InputController {
     @ObservationIgnored private var hidPadName: String?
     @ObservationIgnored private var hidStick: (x: Float, y: Float) = (0, 0)
     @ObservationIgnored private var hidHatAction: ConsoleAction?
+    /// Each extra HID axis's value when it last counted as input; a move away from it counts again.
+    @ObservationIgnored private var hidAxisAnchors: [Int: Double] = [:]
+
+    /// How far an analog element must move (0…1) to count as input, so drift doesn't.
+    private static let activityDeadzone: Float = 0.3
 
     init() {
         GCController.shouldMonitorBackgroundEvents = false
@@ -50,6 +57,7 @@ final class InputController {
         stick = StickRepeater()
         hidStick = (0, 0)
         hidHatAction = nil
+        hidAxisAnchors = [:]
     }
 
     // MARK: - Glyphs
@@ -167,6 +175,22 @@ final class InputController {
         gamepad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in
             MainActor.assumeIsolated { self?.stickMoved(x: x, y: y) }
         }
+        // Every element, including the ones with no action (X, triggers, right stick).
+        gamepad.valueChangedHandler = { [weak self] _, element in
+            MainActor.assumeIsolated {
+                if Self.isActive(element) { self?.onAnyInput() }
+            }
+        }
+    }
+
+    /// A press, or an analog element pushed past the deadzone.
+    private static func isActive(_ element: GCControllerElement) -> Bool {
+        switch element {
+        case let button as GCControllerButtonInput: button.value > activityDeadzone
+        case let pad as GCControllerDirectionPad: max(abs(pad.xAxis.value), abs(pad.yAxis.value)) > activityDeadzone
+        case let axis as GCControllerAxisInput: abs(axis.value) > activityDeadzone
+        default: false
+        }
     }
 
     private func bind(_ button: GCControllerButtonInput, _ action: ConsoleAction) {
@@ -211,6 +235,7 @@ final class InputController {
         hidPadName = names.first
         hidStick = (0, 0)
         hidHatAction = nil
+        hidAxisAnchors = [:]
         controllerConnected = controller != nil || hidPadName != nil
     }
 
@@ -219,16 +244,31 @@ final class InputController {
         guard usingHID, NSApp.isActive else { return }
         switch event {
         case let .button(usage, pressed):
-            if pressed, let action = HIDGamepad.action(forButton: usage) { onAction(action) }
+            guard pressed else { return }
+            onAnyInput()
+            if let action = HIDGamepad.action(forButton: usage) { onAction(action) }
         case let .hat(value, min, max):
             // Fire once per new direction; passing through a diagonal or centre re-arms it.
+            let inRange = value >= min && value <= max
+            if inRange { onAnyInput() }
             let action = HIDGamepad.action(forHat: value, min: min, max: max)
             if let action, action != hidHatAction { onAction(action) }
             hidHatAction = action
         case let .axis(usage, value, min, max):
             let position = Float(HIDGamepad.axis(value, min: min, max: max))
+            if abs(position) > Self.activityDeadzone { onAnyInput() }
             if usage == kHIDUsage_GD_X { hidStick.x = position } else { hidStick.y = -position }
             stickMoved(x: hidStick.x, y: hidStick.y)
+        case let .otherAxis(usage, value, min, max):
+            // Triggers rest at one end and sticks in the middle, so this counts movement, not position.
+            let position = HIDGamepad.axis(value, min: min, max: max)
+            guard let anchor = hidAxisAnchors[usage] else {
+                hidAxisAnchors[usage] = position
+                return
+            }
+            guard abs(position - anchor) > Double(Self.activityDeadzone) else { return }
+            hidAxisAnchors[usage] = position
+            onAnyInput()
         }
     }
 }

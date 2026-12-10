@@ -66,15 +66,31 @@ final class ConsoleModel {
     /// The game the idle count is for; a new one starts the count again.
     @ObservationIgnored private var idleItemID: String?
     @ObservationIgnored private var appObservers: [NSObjectProtocol] = []
+    /// While the display sleeps the app can stay active; nothing should play then.
+    @ObservationIgnored private var screensAsleep = false
 
     init() {
         input.onAction = { [weak self] action in self?.handle(action) }
+        input.onAnyInput = { [weak self] in self?.noteInput() }
         let center = NotificationCenter.default
         appObservers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stopIdleClock() }
         })
         appObservers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.startIdleClock() }
+        })
+        let workspace = NSWorkspace.shared.notificationCenter
+        appObservers.append(workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.screensAsleep = true
+                self?.stopIdleClock()
+            }
+        })
+        appObservers.append(workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.screensAsleep = false
+                if NSApp.isActive { self?.startIdleClock() }
+            }
         })
     }
 
@@ -282,7 +298,9 @@ final class ConsoleModel {
         trailerURL = nil
     }
 
+    /// Only while Unbound is active and the display is awake.
     private func startIdleClock() {
+        guard !screensAsleep else { return }
         idleTask?.cancel()
         idle.noteInput(at: .now)
         idleTask = Task { [weak self] in
@@ -293,7 +311,7 @@ final class ConsoleModel {
         }
     }
 
-    /// In the background nothing ticks, and the trailer is let go.
+    /// In the background or with the display asleep nothing ticks, and the trailer is let go.
     private func stopIdleClock() {
         idleTask?.cancel()
         idleTask = nil

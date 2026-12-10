@@ -9,6 +9,8 @@ final class HIDGamepadReader {
         case button(usage: Int, pressed: Bool)
         case hat(value: Int, min: Int, max: Int)
         case axis(usage: Int, value: Int, min: Int, max: Int)
+        /// A right stick, trigger or slider: no action, but it counts as input.
+        case otherAxis(usage: Int, value: Int, min: Int, max: Int)
     }
 
     var onEvent: (Event) -> Void = { _ in }
@@ -97,6 +99,10 @@ final class HIDGamepadReader {
             onEvent(.hat(value: raw, min: min, max: max))
         case (kHIDPage_GenericDesktop, kHIDUsage_GD_X), (kHIDPage_GenericDesktop, kHIDUsage_GD_Y):
             onEvent(.axis(usage: usage, value: raw, min: min, max: max))
+        case (kHIDPage_GenericDesktop, kHIDUsage_GD_Z), (kHIDPage_GenericDesktop, kHIDUsage_GD_Rx),
+             (kHIDPage_GenericDesktop, kHIDUsage_GD_Ry), (kHIDPage_GenericDesktop, kHIDUsage_GD_Rz),
+             (kHIDPage_GenericDesktop, kHIDUsage_GD_Slider), (kHIDPage_GenericDesktop, kHIDUsage_GD_Dial):
+            onEvent(.otherAxis(usage: usage, value: raw, min: min, max: max))
         default:
             break
         }

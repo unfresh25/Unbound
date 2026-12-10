@@ -5,6 +5,7 @@ import UnboundCore
 /// the genre tabs under them and the selected tab's covers along the bottom.
 struct HomeView: View {
     @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let nav = model.navigator
@@ -22,7 +23,7 @@ struct HomeView: View {
                             .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     }
                 }
-                .animation(.easeOut(duration: 0.2), value: model.trailerURL)
+                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.2), value: model.trailerURL)
             }
 
             ConsoleTopBar()
@@ -54,16 +55,17 @@ struct HomeView: View {
 }
 
 /// The trailer stays invisible until its first frame is ready, then fades over the art in 400 ms;
-/// a link that never plays shows nothing. Both fades are opacity only, so Reduce Motion keeps them.
+/// a link that never plays shows nothing. With Reduce Motion both fades are shorter, like the art's.
 private struct IdleTrailer: View {
     let url: URL
 
     @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ready = false
 
     var body: some View {
         TrailerView(url: url, onReady: { ready = true }, onEnd: { model.trailerEnded(url) })
             .opacity(ready ? 1 : 0)
-            .animation(.easeOut(duration: 0.4), value: ready)
+            .animation(.easeOut(duration: reduceMotion ? 0.2 : 0.4), value: ready)
     }
 }
