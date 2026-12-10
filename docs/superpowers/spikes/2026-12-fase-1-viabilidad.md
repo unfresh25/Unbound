@@ -14,8 +14,8 @@ Compilado en GitHub Actions a partir del código fuente de CrossOver 26.3.0, má
 | Ventana de login de Steam visible | ✅ | Gracias al parche de `kernelbase` (ver diagnóstico) |
 | Login, biblioteca, tienda, descarga | ✅ | El dueño inició sesión e instaló Just Volleyball (279 MB) |
 | Just Volleyball abre y se juega | ✅ | Sin D3DMetal. Detecta "Apple M4". Una partida completa, va bien |
-| Just Volleyball con mando | ⏳ | Pendiente de confirmar |
-| Just Volleyball online | ⏳ | Pendiente de confirmar |
+| Just Volleyball con mando | — | No aplica: el juego no se juega con mando |
+| Just Volleyball online | ✅ | Confirmado por el dueño |
 | Hollow Knight nativo vía Steam de Mac | ⏸ | Steam de Mac no está instalado en este equipo |
 | D3DMetal | ⏸ | Opcional, sin investigar |
 
@@ -36,10 +36,10 @@ CrossOver arranca `steamwebhelper` con `--no-sandbox --in-process-gpu --disable-
 
 ## Pendientes para Unbound
 
-- Desactivar el depurador de fallos de Wine en todos los bottles (en el de Steam se hizo a mano por registro). Un bucle de `winedbg` llegó a bloquear el Mac.
+- ~~Desactivar el depurador de fallos de Wine~~: hecho. Todo lo que Unbound arranca lleva `winedbg.exe=d` (y lo heredan los juegos que abre Steam). En el bottle de Steam además se vació `AeDebug` a mano.
 - Actualizar bottles al cambiar de Wine sin que salga el instalador de Mono.
 - Steam se reinició solo con `-silent` y su ventana quedó oculta hasta volver a abrirlo.
 
 ## Decisión
 
-Viable. El objetivo principal (Steam de Windows y Just Volleyball sin D3DMetal) funciona. Falta confirmar mando y online.
+Viable. Steam de Windows y Just Volleyball (online, sin D3DMetal) funcionan en Unbound. Quedan para más adelante Hollow Knight vía Steam de Mac y D3DMetal opcional.

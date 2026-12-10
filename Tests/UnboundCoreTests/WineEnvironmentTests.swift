@@ -22,7 +22,7 @@ import Testing
         let env = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: ["PATH": "/usr/bin"])
         #expect(env["WINEPREFIX"] == "/B/x")
         #expect(env["WINEDEBUG"] == "-all")
-        #expect(env["WINEDLLOVERRIDES"] == "d3d9,d3d10core,d3d11,dxgi=n,b")
+        #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=n,b")
         #expect(env["DXVK_ASYNC"] == "1")
         #expect(env["WINEESYNC"] == "1")
         #expect(env["PATH"] == "/R/Wine Staging.app/wine/bin:/usr/bin")
@@ -31,9 +31,18 @@ import Testing
 
     @Test func wined3dEnvironment() {
         let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .wined3d, base: ["LANG": "en_US.UTF-8"])
-        #expect(env["WINEDLLOVERRIDES"] == "d3d9,d3d10core,d3d11,dxgi=b")
+        #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=b")
         #expect(env["DXVK_ASYNC"] == nil)
         #expect(env["LANG"] == "en_US.UTF-8")
+    }
+
+    /// A crashing program must not start Wine's debugger: a crash loop once spawned
+    /// thousands of winedbg processes and froze the Mac.
+    @Test func crashDebuggerIsAlwaysDisabled() {
+        for backend in [GraphicsBackend.d3dMetal, .automatic] {
+            let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: backend, base: [:])
+            #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d")
+        }
     }
 
     @Test func bundledLibrariesComeFirst() {

@@ -11,7 +11,7 @@ import Testing
         #expect(runner.specs[0].executable == WineInstallation.fake.wine)
         #expect(runner.specs[0].arguments == ["wineboot", "--init"])
         #expect(runner.specs[0].environment["WINEPREFIX"] == paths.bottle(b.id).path)
-        #expect(runner.specs[0].environment["WINEDLLOVERRIDES"] == "mscoree,mshtml=")
+        #expect(runner.specs[0].environment["WINEDLLOVERRIDES"] == "winedbg.exe=d;mscoree,mshtml=")
         #expect(try await m.list() == [b])
         #expect(try await m.bottle(id: b.id) == b)
         #expect(b.name == "Steam" && b.backend == .automatic && b.dxvkInstalled == false)
