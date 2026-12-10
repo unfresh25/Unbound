@@ -15,6 +15,24 @@ struct ConsoleRootView: View {
         .overlay(alignment: .top) { TopBar() }
         .overlay { page }
         .overlay { DialogLayer() }
+        .overlay {
+            if model.isInstallingSteam { InstallSteamView().transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.isInstallingSteam)
+        .overlay(alignment: .bottom) {
+            if let notice = model.notice {
+                Text(notice)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.consoleInk)
+                    .padding(.horizontal, 20)
+                    .frame(height: 44)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
+                    .padding(.bottom, 72)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.notice)
         .overlay(alignment: .bottomTrailing) {
             HintBar()
                 .padding(.trailing, 26)

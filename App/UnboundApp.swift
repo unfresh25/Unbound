@@ -3,12 +3,11 @@ import SwiftUI
 @main
 struct UnboundApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var model = ConsoleModel()
 
     var body: some Scene {
         Window("Unbound", id: "console") {
             ConsoleRootView()
-                .environment(model)
+                .environment(appDelegate.model)
                 .frame(minWidth: 1024, minHeight: 640)
         }
         .defaultSize(width: 1280, height: 800)

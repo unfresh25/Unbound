@@ -8,7 +8,7 @@ struct HintBar: View {
 
     var body: some View {
         HStack(spacing: 24) {
-            ForEach(Array(hints(for: model.navigator).enumerated()), id: \.offset) { _, hint in
+            ForEach(Array(currentHints.enumerated()), id: \.offset) { _, hint in
                 HStack(spacing: 7) {
                     ButtonGlyphView(glyph: model.input.glyph(for: hint.action))
                         .foregroundStyle(Color.consoleInk)
@@ -26,6 +26,12 @@ struct HintBar: View {
     private struct Hint {
         let action: ConsoleAction
         let label: LocalizedStringKey
+    }
+
+    private var currentHints: [Hint] {
+        if model.installFailed { return [Hint(action: .back, label: "Volver"), Hint(action: .confirm, label: "Elegir")] }
+        if model.installStep != nil { return [] }
+        return hints(for: model.navigator)
     }
 
     private func hints(for nav: ConsoleNavigator) -> [Hint] {

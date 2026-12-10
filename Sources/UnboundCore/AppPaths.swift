@@ -9,6 +9,15 @@ public struct AppPaths: Sendable, Equatable {
     }
 
     public static var standard: AppPaths {
+        from(environment: ProcessInfo.processInfo.environment)
+    }
+
+    /// `UNBOUND_ROOT` moves everything elsewhere, for trying a clean install without touching
+    /// the real one; otherwise `~/Library/Application Support/Unbound`.
+    public static func from(environment: [String: String]) -> AppPaths {
+        if let root = environment["UNBOUND_ROOT"], !root.isEmpty {
+            return AppPaths(root: URL(filePath: root, directoryHint: .isDirectory))
+        }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return AppPaths(root: support.appending(path: "Unbound"))
     }

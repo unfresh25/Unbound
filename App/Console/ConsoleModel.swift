@@ -13,7 +13,12 @@ final class ConsoleModel {
     private(set) var items: [LibraryItem] = []
     private(set) var navigator = ConsoleNavigator()
     private(set) var steam: SteamWindowsInstall?
-    var installStep: SteamInstallStep?
+    private(set) var installStep: SteamInstallStep?
+    private(set) var installFailed = false
+    /// On the failed-install screen: true when "Reintentar" has focus, false for "Volver".
+    private(set) var installRetryFocused = true
+    /// A one-line notice over the console, such as Steam finishing a download before quitting.
+    var notice: String?
     var errorText: String?
     private(set) var tracker = PlayTracker()
 
@@ -29,6 +34,8 @@ final class ConsoleModel {
     @ObservationIgnored private let log = Logger(subsystem: "io.github.unbound", category: "play")
     /// The game to start once the player agrees to close Steam mid-download.
     @ObservationIgnored private var pendingRestart: String?
+    /// Set when the player confirmed closing Steam despite a download, so it isn't asked again.
+    @ObservationIgnored private var closeConfirmed = false
     @ObservationIgnored private lazy var artworkResolver = makeArtworkResolver()
 
     init() {
@@ -105,8 +112,16 @@ final class ConsoleModel {
 
     // MARK: - Input
 
+    var isInstallingSteam: Bool { installStep != nil || installFailed }
+
     func handle(_ action: ConsoleAction) {
+        if isInstallingSteam {
+            handleInstallScreen(action)
+            return
+        }
+        let confirmingDownloadClose = navigator.dialog?.kind == .closeSteamWhileDownloading
         let command = navigator.handle(action)
+        if command == .closeSteam, confirmingDownloadClose { closeConfirmed = true }
         if navigator.dialog == nil, command != .closeSteam { pendingRestart = nil }
         guard let command else { return }
         Task { await perform(command) }
@@ -168,7 +183,13 @@ final class ConsoleModel {
             case .openSteam:
                 try await steamController?.open()
             case .closeSteam:
-                try await steamController?.close()
+                let confirmed = closeConfirmed
+                closeConfirmed = false
+                if !confirmed, steamIsDownloading {
+                    navigator.present(.closeSteamWhileDownloading)
+                    return
+                }
+                try await closeSteam()
                 if let id = pendingRestart {
                     pendingRestart = nil
                     try await play(id, checkSteam: false)
@@ -176,8 +197,7 @@ final class ConsoleModel {
             case .quit:
                 NSApp.terminate(nil)
             case .installSteam:
-                // The Steam installer arrives with the menu and quit flow.
-                break
+                await installSteam()
             }
         } catch {
             errorText = error.localizedDescription
@@ -260,6 +280,70 @@ final class ConsoleModel {
             }
         case .timedOut(let id):
             navigator.present(.openFailed(itemID: id))
+        }
+    }
+
+    // MARK: - Steam
+
+    var steamIsDownloading: Bool {
+        steam.map { SteamLibraryReader(install: $0).isDownloading() } ?? false
+    }
+
+    /// Whether Steam is running in its bottle, with or without Unbound's settings.
+    var steamIsRunning: Bool {
+        guard let steam else { return false }
+        return PlayWatch.steamEnvironment(prefix: steam.prefix) != .notRunning
+    }
+
+    /// Closes Steam and everything else in its bottle.
+    func closeSteam() async throws {
+        try await steamController?.close()
+    }
+
+    // MARK: - Installing Steam
+
+    func installSteam() async {
+        guard steam == nil, installStep == nil else { return }
+        installFailed = false
+        installStep = .preparing(0)
+        let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
+        let installer = SteamInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner,
+                                       prepareRuntimes: SteamInstaller.runtimes(runtimes))
+        do {
+            let install = try await installer.install { [weak self] step in
+                Task { @MainActor in
+                    guard let self, self.installStep != nil else { return }
+                    self.installStep = step
+                }
+            }
+            installStep = nil
+            wine = await runtimes.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
+            steam = install
+            artworkResolver = makeArtworkResolver()
+            reloadLibrary()
+            watchLibrary()
+            try await steamController?.open()
+        } catch {
+            log.error("Steam install failed: \(String(describing: error), privacy: .public)")
+            installStep = nil
+            installFailed = true
+            installRetryFocused = true
+        }
+    }
+
+    func chooseInstallOption(retry: Bool) {
+        installFailed = false
+        if retry { Task { await installSteam() } }
+    }
+
+    private func handleInstallScreen(_ action: ConsoleAction) {
+        guard installFailed else { return }  // nothing to choose while it runs
+        switch action {
+        case .left, .up: installRetryFocused = true
+        case .right, .down: installRetryFocused = false
+        case .back: chooseInstallOption(retry: false)
+        case .confirm: chooseInstallOption(retry: installRetryFocused)
+        default: break
         }
     }
 

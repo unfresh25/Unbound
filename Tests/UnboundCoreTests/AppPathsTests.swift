@@ -20,6 +20,11 @@ import Testing
         #expect(AppPaths.standard.root.path.hasSuffix("Library/Application Support/Unbound"))
     }
 
+    @Test func honorsUnboundRoot() {
+        #expect(AppPaths.from(environment: ["UNBOUND_ROOT": "/tmp/x"]).root.path == "/tmp/x")
+        #expect(AppPaths.from(environment: [:]).root.path.hasSuffix("Library/Application Support/Unbound"))
+    }
+
     @Test func rosettaCheckReportsInstalledOnThisMac() {
         // Dev machine has Rosetta (verified during planning).
         #expect(SystemCheck.rosettaInstalled())
