@@ -25,13 +25,15 @@ public struct RuntimeDescriptor: Sendable, Codable, Equatable {
 }
 
 public enum Runtimes {
+    /// Wine built from CrossOver 26.3.0's sources plus `patches/wine/`
+    /// (see `.github/workflows/build-wine.yml`).
     public static let wine = RuntimeDescriptor(
-        id: "wine-staging-11.23",
+        id: "wine-cx-26.3.0-2",
         kind: .wine,
-        version: "11.23",
-        url: URL(string: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.23/wine-staging-11.23-macos-x64.tar.xz")!,
-        sha256: "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63",
-        rootSubpath: "Wine Staging.app/Contents/Resources/wine"
+        version: "cx-26.3.0-2",
+        url: URL(string: "https://github.com/unfresh25/Unbound/releases/download/wine-cx-26.3.0-2/wine-cx-26.3.0-2-macos-x64.tar.xz")!,
+        sha256: "900fdf5f2a8afc2991fa012b96acaef8a563f434d3974d9a3b378b83bf5cd750",
+        rootSubpath: "wine"
     )
 
     public static let dxvk = RuntimeDescriptor(
