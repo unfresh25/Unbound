@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+@testable import UnboundCore
+
+@Suite struct GameDetectorTests {
+    let prefix = URL(filePath: "/Users/u/Library/Application Support/Unbound/Bottles/b1")
+    let crossover = "/Users/u/Library/Application Support/CrossOver/Bottles/Steam"
+    let gameExe = #"C:\Program Files (x86)\Steam\steamapps\common\just volleyball\volleyball.exe"#
+
+    func process(_ args: [String], prefix: String?, msync: Bool = true) -> ProcessSnapshot {
+        var env: [String: String] = [:]
+        if let prefix { env["WINEPREFIX"] = prefix }
+        if msync { env["WINEMSYNC"] = "1" }
+        return ProcessSnapshot(pid: 1, arguments: args, environment: env)
+    }
+
+    @Test func detectsGameByInstallDir() {
+        let snap = [process([gameExe], prefix: prefix.path)]
+        #expect(GameDetector.isRunning(installDirName: "just volleyball", prefix: prefix, in: snap))
+        #expect(!GameDetector.isRunning(installDirName: "dota 2 beta", prefix: prefix, in: snap))
+    }
+
+    @Test func matchesInstallDirCaseInsensitively() {
+        // The real process path showed `…/Unbound/bottles/…` in lower case.
+        let snap = [process([#"C:\Program Files (x86)\Steam\steamapps\Common\Just Volleyball\volleyball.exe"#],
+                            prefix: prefix.path.replacingOccurrences(of: "Bottles", with: "bottles"))]
+        #expect(GameDetector.isRunning(installDirName: "just volleyball", prefix: prefix, in: snap))
+    }
+
+    @Test func ignoresProcessesFromOtherPrefixes() {
+        #expect(!GameDetector.isRunning(installDirName: "just volleyball", prefix: prefix, in: [process([gameExe], prefix: crossover)]))
+        #expect(!GameDetector.isRunning(installDirName: "just volleyball", prefix: prefix, in: [process([gameExe], prefix: nil)]))
+    }
+
+    @Test func doesNotMatchPrefixOfAnotherDir() {
+        #expect(!GameDetector.isRunning(installDirName: "just", prefix: prefix, in: [process([gameExe], prefix: prefix.path)]))
+    }
+
+    @Test func matchesGamesInOtherLibraries() {
+        let exe = #"D:\SteamLibrary\steamapps\common\dota 2 beta\game\bin\win64\dota2.exe"#
+        #expect(GameDetector.isRunning(installDirName: "dota 2 beta", prefix: prefix, in: [process([exe], prefix: prefix.path)]))
+    }
+
+    @Test func steamWithMsyncIsUnbound() {
+        let steamExe = prefix.path + "/drive_c/Program Files (x86)/Steam/steam.exe"
+        #expect(GameDetector.steamEnvironment(prefix: prefix, in: [process([steamExe], prefix: prefix.path)]) == .unbound)
+        #expect(GameDetector.steamEnvironment(prefix: prefix, in: [process([steamExe], prefix: prefix.path, msync: false)]) == .foreign)
+        #expect(GameDetector.steamEnvironment(prefix: prefix, in: [process([gameExe], prefix: prefix.path)]) == .notRunning)
+        let windowsStyle = #"C:\Program Files (x86)\Steam\steam.exe"#
+        #expect(GameDetector.steamEnvironment(prefix: prefix, in: [process([windowsStyle, "-silent"], prefix: prefix.path)]) == .unbound)
+    }
+
+    @Test func steamFromOtherPrefixIsIgnored() {
+        let steamExe = crossover + "/drive_c/Program Files (x86)/Steam/steam.exe"
+        #expect(GameDetector.steamEnvironment(prefix: prefix, in: [process([steamExe], prefix: crossover)]) == .notRunning)
+    }
+
+    @Test func webhelperIsNotSteam() {
+        let helper = #"C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe"#
+        #expect(GameDetector.steamEnvironment(prefix: prefix, in: [process([helper], prefix: prefix.path)]) == .notRunning)
+    }
+
+    @Test func parsesWineRewrittenProcArgs() {
+        // argc says 2, but Wine rewrote argv: the second "argument" is already the environment.
+        var buffer: [UInt8] = withUnsafeBytes(of: Int32(2)) { Array($0) }
+        for s in ["/path/to/wine", "", "", #"C:\x\game.exe -flag=1"#, "HOME=/Users/u", "WINEPREFIX=/p", "WINEMSYNC=1", ""] {
+            buffer += Array(s.utf8) + [0]
+        }
+        let parsed = ProcessSnapshot.parse(procargs: buffer)
+        #expect(parsed.arguments == [#"C:\x\game.exe -flag=1"#])
+        #expect(parsed.environment == ["HOME": "/Users/u", "WINEPREFIX": "/p", "WINEMSYNC": "1"])
+    }
+
+    @Test func parsesOrdinaryProcArgs() {
+        var buffer: [UInt8] = withUnsafeBytes(of: Int32(2)) { Array($0) }
+        for s in ["/bin/tool", "", "tool", "--name=x", "PATH=/usr/bin", ""] {
+            buffer += Array(s.utf8) + [0]
+        }
+        let parsed = ProcessSnapshot.parse(procargs: buffer)
+        #expect(parsed.arguments == ["tool", "--name=x"])
+        #expect(parsed.environment == ["PATH": "/usr/bin"])
+    }
+}
+
+/// Lists real processes. Run with `UNBOUND_INTEGRATION=1 swift test --filter RealProcessListerTests`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["UNBOUND_INTEGRATION"] == "1"))
+struct RealProcessListerTests {
+    @Test func seesItself() throws {
+        let me = try #require(SystemProcessLister().snapshot().first { $0.pid == getpid() })
+        #expect(me.environment["PATH"] == ProcessInfo.processInfo.environment["PATH"])
+        #expect(!me.arguments.isEmpty)
+    }
+}
