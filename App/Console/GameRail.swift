@@ -67,19 +67,7 @@ struct GameRail: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
-        }
-        .overlay {
-            if focused {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(Color.consoleInk, lineWidth: 3)
-                    .padding(-3)
-            }
-        }
-        .shadow(color: .black.opacity(focused ? 0.55 : 0.4), radius: focused ? 14 : 8, y: focused ? 10 : 6)
+        .coverStyle(focused: focused)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
         .contentShape(Rectangle())
         .gesture(TapGesture(count: 2).onEnded {
@@ -169,6 +157,25 @@ struct SteamCard: View {
         .foregroundStyle(Color.consoleSoft)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 32 / 255, green: 35 / 255, blue: 42 / 255))
+    }
+}
+
+extension View {
+    /// The rounded cover with its 0.5 pt edge, a crisp shadow, and the white ring when focused.
+    func coverStyle(focused: Bool) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
+            }
+            .overlay {
+                if focused {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(Color.consoleInk, lineWidth: 3)
+                        .padding(-3)
+                }
+            }
+            .shadow(color: .black.opacity(focused ? 0.55 : 0.4), radius: focused ? 14 : 8, y: focused ? 10 : 6)
     }
 }
 

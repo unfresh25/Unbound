@@ -13,6 +13,7 @@ struct ConsoleRootView: View {
             section
         }
         .overlay(alignment: .top) { TopBar() }
+        .overlay { page }
         .overlay(alignment: .bottomTrailing) {
             HintBar()
                 .padding(.trailing, 26)
@@ -36,12 +37,21 @@ struct ConsoleRootView: View {
         switch model.navigator.section {
         case .home:
             HomeView()
-        case .games, .add:
-            // Games and Add arrive with the next screens.
-            Text(model.navigator.section.title)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(Color.consoleMute)
+        case .games:
+            GamesGridView()
+        case .add:
+            AddView()
         }
+    }
+
+    /// Covers the tabs while open; B returns to the same game.
+    private var page: some View {
+        ZStack {
+            if let open = model.navigator.page, let item = model.item(open.itemID) {
+                GamePageView(item: item, focus: open.focus)
+            }
+        }
+        .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.3), value: model.navigator.page?.itemID)
     }
 }
 

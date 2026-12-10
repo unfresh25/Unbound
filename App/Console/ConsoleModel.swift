@@ -111,6 +111,18 @@ final class ConsoleModel {
         navigator.focusHome(target)
     }
 
+    func focusPage(_ target: PageFocus) {
+        navigator.focusPage(target)
+    }
+
+    func focusGrid(_ index: Int) {
+        navigator.focusGrid(index)
+    }
+
+    func setGridColumns(_ columns: Int) {
+        navigator.setGridColumns(columns)
+    }
+
     func perform(_ command: ConsoleCommand) async {
         do {
             switch command {
@@ -125,7 +137,7 @@ final class ConsoleModel {
                 reloadLibrary()
             case .revealFiles(let id):
                 guard let item = item(id) else { return }
-                NSWorkspace.shared.open(item.installDir)
+                NSWorkspace.shared.activateFileViewerSelecting([item.installDir])
             case .uninstall(let id):
                 guard let item = item(id) else { return }
                 try await steamController?.uninstall(appID: item.appID)

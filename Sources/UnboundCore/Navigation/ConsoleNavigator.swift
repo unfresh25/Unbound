@@ -90,6 +90,20 @@ public struct ConsoleNavigator: Sendable, Equatable {
         }
     }
 
+    /// A click on the open game page.
+    public mutating func focusPage(_ target: PageFocus) {
+        guard dialog == nil, var page else { return }
+        if case .option(let i) = target, PageOption(rawValue: i) == nil { return }
+        page.focus = target
+        self.page = page
+    }
+
+    /// A click on a cover in the Games grid.
+    public mutating func focusGrid(_ index: Int) {
+        guard page == nil, dialog == nil, section == .games, grid.indices.contains(index) else { return }
+        gridIndex = index
+    }
+
     /// A click on a tab. Like LB/RB, it does nothing while a page or dialog is open.
     public mutating func select(_ newSection: ConsoleSection) {
         guard page == nil, dialog == nil else { return }

@@ -175,6 +175,31 @@ import Testing
         #expect(nav.homeFocus == .rail(3))
     }
 
+    @Test func clickFocusesPageControls() {
+        var nav = navigator()
+        nav.focusPage(.option(2))
+        #expect(nav.page == nil)
+        press(&nav, .options)
+        nav.focusPage(.option(2))
+        #expect(nav.page?.focus == .option(2))
+        nav.focusPage(.option(7))
+        #expect(nav.page?.focus == .option(2))
+        nav.focusPage(.play)
+        #expect(nav.page?.focus == .play)
+    }
+
+    @Test func clickFocusesGridCell() {
+        var nav = navigator()
+        nav.select(.games)
+        nav.focusGrid(2)
+        #expect(nav.focusedItemID == "c")
+        nav.focusGrid(5)
+        #expect(nav.focusedItemID == "c")
+        press(&nav, .options)
+        nav.focusGrid(0)
+        #expect(nav.focusedItemID == "c")
+    }
+
     @Test func sectionsIgnoredWhilePageOrDialogOpen() {
         var nav = navigator()
         press(&nav, .options, .nextSection)
