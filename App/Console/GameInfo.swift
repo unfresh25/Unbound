@@ -1,12 +1,9 @@
 import SwiftUI
 import UnboundCore
 
-/// Bottom left of Home: the logo, Play and •••, the three figures and the anti-cheat warning.
+/// Bottom left of Home: the logo, the three figures and the anti-cheat warning.
 struct GameInfo: View {
     let item: LibraryItem
-    let focus: HomeFocus
-
-    @Environment(ConsoleModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -21,30 +18,6 @@ struct GameInfo: View {
             }
             .frame(maxWidth: 330, maxHeight: 150, alignment: .bottomLeading)
             .shadow(color: .black.opacity(0.65), radius: 11, y: 6)
-            .padding(.bottom, 18)
-
-            HStack(spacing: 12) {
-                Button {
-                    model.focusHome(.play)
-                    model.handle(.confirm)
-                } label: {
-                    Label { Text("Jugar") } icon: { Image(.iconPlay).resizable().frame(width: 16, height: 16) }
-                        .labelStyle(.titleAndIcon)
-                        .font(.system(size: 15, weight: .bold))
-                        .padding(.horizontal, 34)
-                        .frame(minWidth: 170, minHeight: 46)
-                }
-                .buttonStyle(ConsoleButtonStyle(focused: focus == .play, shape: .capsule))
-
-                Button {
-                    model.handle(.options)
-                } label: {
-                    Image(.iconMore).resizable().frame(width: 20, height: 20)
-                        .frame(width: 46, height: 46)
-                }
-                .buttonStyle(ConsoleButtonStyle(focused: focus == .more, shape: .circle))
-                .accessibilityLabel("Página del juego")
-            }
             .padding(.bottom, 22)
 
             GameStats(item: item)

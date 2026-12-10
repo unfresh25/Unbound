@@ -16,8 +16,8 @@ struct GamesGridView: View {
         ZStack(alignment: .topLeading) {
             BackdropView(item: model.focusedItem, dim: 0.85)
 
-            if nav.grid.isEmpty {
-                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Instala Steam desde Añadir")
+            if nav.library.isEmpty {
+                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.consoleSoft)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -31,8 +31,8 @@ struct GamesGridView: View {
                                 alignment: .leading,
                                 spacing: Self.spacing
                             ) {
-                                ForEach(Array(nav.grid.enumerated()), id: \.element) { i, id in
-                                    cell(id: id, index: i, focused: i == nav.gridIndex && nav.page == nil)
+                                ForEach(Array(nav.library.enumerated()), id: \.element) { i, id in
+                                    cell(id: id, index: i, focused: i == nav.libraryIndex && nav.page == nil)
                                 }
                             }
                             .padding(.horizontal, Self.gutter)
@@ -40,15 +40,15 @@ struct GamesGridView: View {
                             .padding(.bottom, 96)
                         }
                         .scrollIndicators(.never)
-                        .onChange(of: nav.gridIndex, initial: true) { _, index in
-                            guard nav.grid.indices.contains(index) else { return }
+                        .onChange(of: nav.libraryIndex, initial: true) { _, index in
+                            guard nav.library.indices.contains(index) else { return }
                             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                                proxy.scrollTo(nav.grid[index], anchor: .center)
+                                proxy.scrollTo(nav.library[index], anchor: .center)
                             }
                         }
                     }
                     .onChange(of: columns, initial: true) { _, columns in
-                        model.setGridColumns(columns)
+                        model.setLibraryColumns(columns)
                     }
                 }
             }
@@ -68,10 +68,10 @@ struct GamesGridView: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
                 .contentShape(Rectangle())
                 .gesture(TapGesture(count: 2).onEnded {
-                    model.focusGrid(index)
+                    model.focusLibrary(index)
                     model.handle(.confirm)
                 })
-                .simultaneousGesture(TapGesture().onEnded { model.focusGrid(index) })
+                .simultaneousGesture(TapGesture().onEnded { model.focusLibrary(index) })
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAddTraits(focused ? .isSelected : [])
                 .id(id)

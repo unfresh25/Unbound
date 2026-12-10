@@ -1,8 +1,7 @@
 import SwiftUI
 import UnboundCore
 
-/// The console window: the current section full-bleed, the tab bar on top and the
-/// button hints at the bottom right. Keyboard input goes through the same actions as the controller.
+/// The console window: the current screen full-bleed and the button hints at the bottom right. Keyboard input goes through the same actions as the controller.
 struct ConsoleRootView: View {
     @Environment(ConsoleModel.self) private var model
     @FocusState private var focused: Bool
@@ -12,7 +11,6 @@ struct ConsoleRootView: View {
             Color.consoleBackground
             section
         }
-        .overlay(alignment: .top) { TopBar() }
         .overlay { page }
         .overlay { DialogLayer() }
         .overlay {
@@ -53,13 +51,11 @@ struct ConsoleRootView: View {
 
     @ViewBuilder
     private var section: some View {
-        switch model.navigator.section {
+        switch model.navigator.screen {
         case .home:
             HomeView()
-        case .games:
+        case .library:
             GamesGridView()
-        case .add:
-            AddView()
         }
     }
 
@@ -67,7 +63,7 @@ struct ConsoleRootView: View {
     private var page: some View {
         ZStack {
             if let open = model.navigator.page, let item = model.item(open.itemID) {
-                GamePageView(item: item, focus: open.focus)
+                GamePageView(item: item, page: open)
             }
         }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.3), value: model.navigator.page?.itemID)

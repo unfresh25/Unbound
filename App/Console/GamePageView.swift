@@ -2,10 +2,12 @@ import SwiftUI
 import UnboundCore
 
 /// The game page, as in the reference video: a dark panel on the left with the details and
-/// the options, the art on the right and a large Play button at the bottom right.
+/// the current tab, the art on the right and a large Play button at the bottom right.
 struct GamePageView: View {
     let item: LibraryItem
-    let focus: PageFocus
+    let page: OpenPage
+
+    private var focus: PageFocus { page.focus }
 
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -76,17 +78,23 @@ struct GamePageView: View {
                 .foregroundStyle(Color.consoleInk)
                 .lineLimit(2)
                 .padding(.bottom, 22)
-            GameStats(item: item)
-                .padding(.bottom, 30)
-            Text("Opciones")
-                .textCase(.uppercase)
-                .font(.system(size: 11, weight: .bold))
-                .tracking(0.66)
-                .foregroundStyle(Color.consoleMute)
-                .padding(.bottom, 10)
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(PageOption.allCases, id: \.self) { option in
-                    optionRow(option)
+            tabRow
+                .padding(.bottom, 22)
+            switch page.tab {
+            case .play:
+                GameStats(item: item)
+            case .achievements:
+                if let progress = model.progress {
+                    Text(verbatim: "\(progress.unlocked) / \(progress.total)")
+                        .font(.system(size: 20, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.consoleInk)
+                }
+            case .manage:
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(PageOption.allCases, id: \.self) { option in
+                        optionRow(option)
+                    }
                 }
             }
         }
@@ -94,11 +102,30 @@ struct GamePageView: View {
         .padding(.horizontal, 52)
     }
 
+    /// Placeholder tabs; the real ones arrive with the page's design.
+    private var tabRow: some View {
+        HStack(spacing: 18) {
+            ForEach(model.navigator.pageTabs, id: \.self) { tab in
+                Button {
+                    model.selectPageTab(tab)
+                } label: {
+                    Text(tab.title)
+                        .textCase(.uppercase)
+                        .font(.system(size: 13, weight: .bold))
+                        .tracking(0.65)
+                        .foregroundStyle(tab == page.tab ? Color.consoleInk : Color.consoleMute)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == page.tab ? .isSelected : [])
+            }
+        }
+    }
+
     private func optionRow(_ option: PageOption) -> some View {
-        let focused = focus == .option(option.rawValue)
+        let focused = focus == .option(option)
         let content = option.content(favorite: item.isFavorite)
         return Button {
-            model.focusPage(.option(option.rawValue))
+            model.focusPage(.option(option))
             model.handle(.confirm)
         } label: {
             HStack(spacing: 16) {
@@ -135,9 +162,9 @@ struct GamePageView: View {
     }
 
     private var playButton: some View {
-        let focused = focus == .play
+        let focused = focus == .playButton
         return Button {
-            model.focusPage(.play)
+            model.focusPage(.playButton)
             model.handle(.confirm)
         } label: {
             HStack {
@@ -177,6 +204,16 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+private extension PageTab {
+    var title: LocalizedStringKey {
+        switch self {
+        case .play: "Jugar"
+        case .achievements: "Logros"
+        case .manage: "Gestionar"
+        }
     }
 }
 

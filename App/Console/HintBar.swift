@@ -40,22 +40,18 @@ struct HintBar: View {
             return [Hint(action: .back, label: "Cerrar"), Hint(action: .confirm, label: "Elegir")]
         }
         if let page = nav.page {
-            let confirm: LocalizedStringKey = page.focus == .play ? "Jugar" : "Elegir"
+            let confirm: LocalizedStringKey = page.focus == .playButton ? "Jugar" : "Elegir"
             return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: confirm)]
         }
-        let steamCard = Hint(action: .confirm, label: nav.steamInstalled ? "Abrir Steam" : "Instalar Steam")
+        let menu = Hint(action: .menu, label: "Menú")
         let gameHints = [Hint(action: .options, label: "Página del juego"), Hint(action: .confirm, label: "Jugar")]
-        switch nav.section {
+        switch nav.screen {
         case .home:
-            switch nav.homeFocus {
-            case .rail: return nav.focusedItemID == nil ? [steamCard] : gameHints
-            case .play: return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: "Jugar")]
-            case .more: return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: "Página del juego")]
-            }
-        case .games:
-            return nav.focusedItemID == nil ? [] : gameHints
-        case .add:
-            return [steamCard]
+            guard nav.steamInstalled else { return [Hint(action: .confirm, label: "Instalar Steam")] }
+            return nav.focusedItemID == nil ? [menu] : [menu] + gameHints
+        case .library:
+            let back = Hint(action: .back, label: "Atrás")
+            return nav.focusedItemID == nil ? [back] : [back] + gameHints
         }
     }
 }

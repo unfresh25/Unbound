@@ -115,9 +115,11 @@ public struct StoreInfoService: Sendable {
         return result
     }
 
-    /// One game at a time (the store rate-limits). A failure skips that game and carries on.
+    /// One game at a time (the store rate-limits). A failure skips that game and carries on;
+    /// cancelling the task stops before the next game.
     public func refresh(_ appIDs: [Int], onUpdate: @Sendable (Int, StoreInfo?) async -> Void) async {
         for id in appIDs {
+            guard !Task.isCancelled else { return }
             if cache.load(appID: id, language: language)?.isFresh == true { continue }
             do {
                 guard let data = try await fetcher.fetch(Self.url(appID: id, language: language)) else { continue }

@@ -108,7 +108,9 @@ struct DialogView: View {
 
     private func label(for option: DialogOption) -> LocalizedStringKey {
         switch option {
+        case .library: "Biblioteca"
         case .openSteam: "Abrir Steam"
+        case .installSteam: "Instalar Steam"
         case .closeSteam: "Cerrar Steam"
         case .quit: "Salir de Unbound"
         case .playAnyway:

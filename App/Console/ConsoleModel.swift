@@ -21,6 +21,10 @@ final class ConsoleModel {
     var notice: String?
     var errorText: String?
     private(set) var tracker = PlayTracker()
+    /// Genres and trailer per app id: the saved copies first, then what the store sends.
+    private(set) var storeInfo: [Int: StoreInfo] = [:]
+    /// The open page's achievements; nil while unknown or when the game shows none.
+    private(set) var pageAchievements: [Achievement]?
 
     let input = InputController()
 
@@ -35,6 +39,21 @@ final class ConsoleModel {
     /// Set when the player confirmed closing Steam despite a download, so it isn't asked again.
     @ObservationIgnored private var closeConfirmed = false
     @ObservationIgnored private lazy var artworkResolver = makeArtworkResolver()
+    @ObservationIgnored private let storeLanguage = StoreLanguage.steam(for: .current)
+    @ObservationIgnored private lazy var storeCache = StoreInfoCache(dir: paths.storeInfo)
+    @ObservationIgnored private lazy var storeService = StoreInfoService(
+        cache: storeCache, fetcher: URLSessionArtworkFetcher(), language: storeLanguage)
+    @ObservationIgnored private lazy var achievementIcons = AchievementIcons(
+        cacheDir: paths.achievementIcons, fetcher: URLSessionArtworkFetcher())
+    /// The one store refresh in flight.
+    @ObservationIgnored private var storeTask: Task<Void, Never>?
+    /// Games already asked for since launch: one that failed waits for the next launch.
+    @ObservationIgnored private var storeRequested: Set<Int> = []
+    @ObservationIgnored private var achievementsTask: Task<Void, Never>?
+    /// The page whose achievements `pageAchievements` holds (or is reading).
+    @ObservationIgnored private var achievementsItemID: String?
+    /// The Steam account that owns the installed games, for its playtime and achievements.
+    @ObservationIgnored private var owner: UInt64?
     /// Set while Unbound waits to quit; a game ending then doesn't bring the console back.
     @ObservationIgnored var isQuitting = false
 
@@ -56,6 +75,19 @@ final class ConsoleModel {
         await artworkResolver.resolve(kind, appID: item.appID)
     }
 
+    /// The colour icon once unlocked, the grey one while pending; none for a hidden pending one.
+    func achievementIcon(_ achievement: Achievement, for item: LibraryItem) async -> URL? {
+        if achievement.hidden, !achievement.isUnlocked { return nil }
+        let file = achievement.isUnlocked ? achievement.icon : achievement.iconGray
+        return await achievementIcons.resolve(appID: item.appID, file: file)
+    }
+
+    /// Unlocked of total for the open page; nil when its achievements are unknown or there are none.
+    var progress: AchievementProgress? {
+        guard let pageAchievements, !pageAchievements.isEmpty else { return nil }
+        return AchievementProgress(pageAchievements)
+    }
+
     // MARK: - Lifecycle
 
     /// Finds Steam, reads the library and keeps it fresh while Steam changes its files.
@@ -63,7 +95,7 @@ final class ConsoleModel {
         let installer = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
         wine = await installer.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
         await locateSteam()
-        reloadLibrary()
+        reloadLibrary(refreshingStore: true)
         watchLibrary()
     }
 
@@ -77,14 +109,24 @@ final class ConsoleModel {
     }
 
     func reloadLibrary() {
+        reloadLibrary(refreshingStore: false)
+    }
+
+    /// Reads the installed games and their saved store copies. The store is asked on start, and
+    /// afterwards only for a game with no saved copy that wasn't asked for yet (a new install).
+    private func reloadLibrary(refreshingStore: Bool) {
         guard let steam else {
             items = []
-            navigator.update(rail: [.steam], grid: [], antiCheat: [], steamInstalled: false)
+            owner = nil
+            storeTask?.cancel()
+            storeTask = nil
+            storeInfo = [:]
+            updateNavigator()
             return
         }
         let reader = SteamLibraryReader(install: steam)
         let apps = reader.installedGames()
-        let owner = apps.lazy.compactMap(\.ownerSteamID64).first
+        owner = apps.lazy.compactMap(\.ownerSteamID64).first
         let playtimes = reader.playtimes(owner: owner)
         items = Library.compose(
             apps: apps,
@@ -92,12 +134,42 @@ final class ConsoleModel {
             steamWroteAt: reader.localConfigModified(owner: owner),
             state: LibraryStateStore(paths: paths).load()
         )
+        let appIDs = items.map(\.appID)
+        storeInfo = storeService.cached(appIDs)
+        updateNavigator()
+
+        let unsaved = appIDs.filter { storeCache.load(appID: $0, language: storeLanguage) == nil }
+        if refreshingStore || !Set(unsaved).isSubset(of: storeRequested) {
+            refreshStore(appIDs)
+        }
+    }
+
+    private func updateNavigator() {
         navigator.update(
-            rail: Library.homeRail(items).map { .game($0.id) } + [.steam],
-            grid: Library.grid(items).map(\.id),
+            tabs: Library.homeTabs(items, genres: storeInfo.mapValues(\.genres)),
+            library: Library.grid(items).map(\.id),
             antiCheat: Set(items.filter(\.hasAntiCheat).map(\.id)),
-            steamInstalled: true
+            steamInstalled: steam != nil
         )
+        syncPageAchievements()
+    }
+
+    /// One refresh at a time: a new one replaces the one in flight.
+    private func refreshStore(_ appIDs: [Int]) {
+        storeTask?.cancel()
+        storeRequested.formUnion(appIDs)
+        let service = storeService
+        storeTask = Task {
+            await service.refresh(appIDs) { [weak self] appID, info in
+                await self?.applyStoreInfo(info, appID: appID)
+            }
+        }
+    }
+
+    private func applyStoreInfo(_ info: StoreInfo?, appID: Int) {
+        guard items.contains(where: { $0.appID == appID }) else { return }
+        storeInfo[appID] = info
+        updateNavigator()
     }
 
     private func watchLibrary() {
@@ -124,34 +196,79 @@ final class ConsoleModel {
         }
         let confirmingDownloadClose = navigator.dialog?.kind == .closeSteamWhileDownloading
         let command = navigator.handle(action)
+        syncPageAchievements()
         if command == .closeSteam, confirmingDownloadClose { closeConfirmed = true }
         if navigator.dialog == nil, command != .closeSteam { pendingRestart = nil }
         guard let command else { return }
         Task { await perform(command) }
     }
 
+    // MARK: - Clicks
+
     func focusDialog(_ index: Int) {
         navigator.focusDialog(index)
+        syncPageAchievements()
     }
 
-    func select(_ section: ConsoleSection) {
-        navigator.select(section)
+    func selectTab(_ index: Int) {
+        navigator.selectTab(index)
+        syncPageAchievements()
     }
 
-    func focusHome(_ target: HomeFocus) {
-        navigator.focusHome(target)
+    func focusRail(_ index: Int) {
+        navigator.focusRail(index)
+        syncPageAchievements()
+    }
+
+    func focusLibrary(_ index: Int) {
+        navigator.focusLibrary(index)
+        syncPageAchievements()
     }
 
     func focusPage(_ target: PageFocus) {
         navigator.focusPage(target)
+        syncPageAchievements()
     }
 
-    func focusGrid(_ index: Int) {
-        navigator.focusGrid(index)
+    func selectPageTab(_ tab: PageTab) {
+        navigator.selectPageTab(tab)
+        syncPageAchievements()
     }
 
-    func setGridColumns(_ columns: Int) {
-        navigator.setGridColumns(columns)
+    func setLibraryColumns(_ columns: Int) {
+        navigator.setLibraryColumns(columns)
+    }
+
+    // MARK: - Achievements
+
+    /// Reads the achievements when the open page changes game; closing the page forgets them.
+    private func syncPageAchievements() {
+        let id = navigator.page?.itemID
+        guard id != achievementsItemID else { return }
+        achievementsItemID = id
+        achievementsTask?.cancel()
+        pageAchievements = nil
+        if let id { readAchievements(itemID: id) }
+    }
+
+    /// Off the main thread; the result only lands if that game's page is still open.
+    private func readAchievements(itemID: String) {
+        guard let steam, let item = item(itemID) else { return }
+        let appID = item.appID, owner = owner
+        let languages = storeLanguage == "spanish" ? ["spanish", "latam"] : ["english"]
+        achievementsTask?.cancel()
+        achievementsTask = Task {
+            let list = await Self.achievements(in: steam, appID: appID, owner: owner, languages: languages)
+            guard !Task.isCancelled, achievementsItemID == itemID else { return }
+            pageAchievements = list
+            navigator.setPageAchievements(itemID: itemID, unlocked: list?.map(\.isUnlocked))
+        }
+    }
+
+    @concurrent
+    private nonisolated static func achievements(in steam: SteamWindowsInstall, appID: Int, owner: UInt64?,
+                                                 languages: [String]) async -> [Achievement]? {
+        SteamLibraryReader(install: steam).achievements(appID: appID, owner: owner, languages: languages)
     }
 
     func perform(_ command: ConsoleCommand) async {
@@ -265,6 +382,7 @@ final class ConsoleModel {
             try? store.save(state)
             reloadLibrary()
             navigator.focus(itemID: session.itemID)
+            syncPageAchievements()
             guard !isQuitting else { return }
             NSApp.unhide(nil)
             // Activation is cooperative since macOS 14: ask on behalf of whatever is in front now
@@ -275,10 +393,13 @@ final class ConsoleModel {
                 NSApp.activate()
             }
             log.notice("back: hidden=\(NSApp.isHidden, privacy: .public) active=\(NSApp.isActive, privacy: .public)")
-            // Steam writes its playtime and manifest a few seconds after the game exits.
+            // Steam writes its playtime, manifest and stats a few seconds after the game exits.
             Task {
                 try? await Task.sleep(for: .seconds(5))
                 reloadLibrary()
+                if navigator.page?.itemID == session.itemID {
+                    readAchievements(itemID: session.itemID)
+                }
             }
         case .timedOut(let id):
             navigator.present(.openFailed(itemID: id))

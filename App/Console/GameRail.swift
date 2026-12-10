@@ -1,8 +1,8 @@
 import SwiftUI
 import UnboundCore
 
-/// The row of covers at the top of Home. The focused cover grows and gets a white ring;
-/// the row slides so focus sits in the second slot as soon as there's something before it.
+/// The row of covers at the top of Home, for the selected genre tab. The focused cover grows and
+/// gets a white ring; the row slides so focus sits in the second slot as soon as there's something before it.
 struct GameRail: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,28 +14,29 @@ struct GameRail: View {
 
     var body: some View {
         let nav = model.navigator
-        let index = focusedIndex(nav)
-        let inRail = if case .rail = nav.homeFocus { true } else { false }
+        let games = nav.homeGames
+        let index = nav.railIndex
+        let inRail = nav.page == nil && nav.dialog == nil
         let step = Self.tile.width + Self.spacing
         let shift = CGFloat(max(0, index - 1)) * step
 
         ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: Self.spacing) {
-                ForEach(Array(nav.rail.enumerated()), id: \.offset) { i, entry in
-                    tile(entry, index: i, focused: inRail && i == index)
+                ForEach(Array(games.enumerated()), id: \.element) { i, id in
+                    tile(id, index: i, focused: inRail && i == index)
                 }
             }
             .offset(x: Self.leading - shift)
             .animation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25), value: shift)
 
-            if inRail {
-                label(for: nav.rail[safe: index])
+            if inRail, let id = games[safe: index] {
+                label(for: id)
                     .offset(x: Self.leading + CGFloat(index) * step - shift + Self.focusedTile.width + 14, y: 156)
                     .animation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.25), value: index)
             }
 
-            if nav.steamInstalled, model.items.isEmpty {
-                Text("Instala juegos en Steam y aparecerán aquí")
+            if games.isEmpty {
+                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.consoleSoft)
                     .offset(x: Self.leading, y: Self.focusedTile.height + 16)
@@ -45,25 +46,14 @@ struct GameRail: View {
         .frame(height: 210, alignment: .top)
     }
 
-    private func focusedIndex(_ nav: ConsoleNavigator) -> Int {
-        if case .rail(let i) = nav.homeFocus { return i }
-        guard let id = nav.focusedItemID else { return 0 }
-        return nav.rail.firstIndex(of: .game(id)) ?? 0
-    }
-
     // MARK: - Tiles
 
     @ViewBuilder
-    private func tile(_ entry: RailEntry, index: Int, focused: Bool) -> some View {
+    private func tile(_ id: String, index: Int, focused: Bool) -> some View {
         let size = focused ? Self.focusedTile : Self.tile
         Group {
-            switch entry {
-            case .game(let id):
-                if let item = model.item(id) {
-                    GameCover(item: item)
-                }
-            case .steam:
-                SteamCard(installed: model.navigator.steamInstalled)
+            if let item = model.item(id) {
+                GameCover(item: item)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -71,41 +61,31 @@ struct GameRail: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
         .contentShape(Rectangle())
         .gesture(TapGesture(count: 2).onEnded {
-            model.focusHome(.rail(index))
+            model.focusRail(index)
             model.handle(.confirm)
         })
-        .simultaneousGesture(TapGesture().onEnded { model.focusHome(.rail(index)) })
+        .simultaneousGesture(TapGesture().onEnded { model.focusRail(index) })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(focused ? .isSelected : [])
     }
 
     @ViewBuilder
-    private func label(for entry: RailEntry?) -> some View {
-        switch entry {
-        case .game(let id)?:
-            if let item = model.item(id) {
-                HStack(spacing: 8) {
-                    Text(verbatim: "STEAM")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color.consoleMute)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.consoleLine, lineWidth: 0.5))
-                    Text(item.name)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.consoleInk)
-                        .lineLimit(1)
-                }
-                .fixedSize()
+    private func label(for id: String) -> some View {
+        if let item = model.item(id) {
+            HStack(spacing: 8) {
+                Text(verbatim: "STEAM")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color.consoleMute)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.consoleLine, lineWidth: 0.5))
+                Text(item.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.consoleInk)
+                    .lineLimit(1)
             }
-        case .steam? where model.navigator.steamInstalled:
-            Text("Instalar o comprar juegos")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.consoleInk)
-                .fixedSize()
-        default:
-            EmptyView()
+            .fixedSize()
         }
     }
 }

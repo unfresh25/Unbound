@@ -137,6 +137,26 @@ private func ok(_ id: Int) -> Data {
         #expect(cache.load(appID: 1, language: "spanish") == nil)
     }
 
+    @Test func cancelledRefreshFetchesNothingFurther() async {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fetcher = FakeFetcher { url in
+            let id = Int(url.absoluteString.components(separatedBy: "appids=")[1].prefix { $0.isNumber })!
+            return ok(id)
+        }
+        let service = StoreInfoService(cache: StoreInfoCache(dir: dir), fetcher: fetcher, language: "spanish")
+        let updates = Updates()
+        // The first update cancels the refresh, as the app does when the library reloads.
+        await Task {
+            await service.refresh([1, 2, 3]) { id, _ in
+                await updates.add(id)
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }.value
+        #expect(fetcher.requested.count == 1)
+        #expect(await updates.ids == [1])
+    }
+
     @Test func staleCacheIsUsedWhenOffline() throws {
         let dir = tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
