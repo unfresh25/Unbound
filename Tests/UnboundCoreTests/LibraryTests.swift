@@ -107,4 +107,54 @@ import Testing
         #expect(paths.artwork.path == "/r/Artwork")
         #expect(paths.libraryState.path == "/r/library.json")
     }
+
+    // MARK: Genre tabs
+
+    func game(_ appID: Int, _ name: String, lastPlayed: Date? = nil) -> LibraryItem {
+        LibraryItem(id: "steam-win:\(appID)", appID: appID, name: name, installDir: URL(filePath: "/x"),
+                    sizeOnDisk: 0, lastPlayed: lastPlayed, playtimeMinutes: nil, isFavorite: false, hasAntiCheat: false)
+    }
+
+    let action = Genre(id: "1", name: "Acción")
+    let indie = Genre(id: "23", name: "Indie")
+    let sports = Genre(id: "18", name: "Deportes")
+
+    @Test func allTabComesFirstWithHomeRailOrder() {
+        let items = (1...12).map { game($0, "g\($0)", lastPlayed: t0 + Double($0)) }
+        let tabs = Library.homeTabs(items, genres: [1: [action]])
+        #expect(tabs[0].genre == nil)
+        #expect(tabs[0].games == Library.homeRail(items, limit: 10).map(\.id))
+    }
+
+    @Test func genresOnlyFromInstalledGamesSortedByCount() {
+        let items = [game(1, "a"), game(2, "b"), game(3, "c"), game(4, "d"), game(5, "e")]
+        let genres: [Int: [Genre]] = [1: [action], 2: [action], 3: [action, indie], 4: [sports], 99: [Genre(id: "9", name: "Ghost")]]
+        let tabs = Library.homeTabs(items, genres: genres)
+        #expect(tabs.compactMap(\.genre) == [action, sports, indie])
+    }
+
+    @Test func eachTabFiltersAndKeepsOrderAndLimit() {
+        let items = (1...12).map { game($0, "g\($0)", lastPlayed: t0 + Double($0)) } + [game(100, "other", lastPlayed: t0 + 500)]
+        var genres: [Int: [Genre]] = Dictionary(uniqueKeysWithValues: (1...12).map { ($0, [action]) })
+        genres[100] = [indie]
+        let tabs = Library.homeTabs(items, genres: genres)
+        let actionTab = tabs.first { $0.genre == action }
+        #expect(actionTab?.games.count == 10)
+        #expect(actionTab?.games == Library.homeRail(items.filter { $0.appID != 100 }, limit: 10).map(\.id))
+        #expect(tabs.first { $0.genre == indie }?.games == ["steam-win:100"])
+    }
+
+    @Test func noGenresGivesOnlyAll() {
+        let tabs = Library.homeTabs([game(1, "a")], genres: [:])
+        #expect(tabs.count == 1)
+        #expect(tabs[0].genre == nil)
+    }
+
+    @Test func genreIdentityIsByID() {
+        let items = [game(1, "a", lastPlayed: t0 + 1), game(2, "b")]
+        let tabs = Library.homeTabs(items, genres: [1: [Genre(id: "1", name: "Action")], 2: [Genre(id: "1", name: "Acción")]])
+        #expect(tabs.count == 2)
+        #expect(tabs[1].genre?.name == "Action")
+        #expect(tabs[1].games.count == 2)
+    }
 }

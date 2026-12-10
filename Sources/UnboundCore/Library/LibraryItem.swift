@@ -69,3 +69,38 @@ public enum Library {
         }
     }
 }
+
+/// A tab on the home screen. `genre == nil` is "Todos".
+public struct HomeTab: Sendable, Equatable {
+    public var genre: Genre?
+    public var games: [String]
+
+    public init(genre: Genre?, games: [String]) {
+        self.genre = genre
+        self.games = games
+    }
+}
+
+extension Library {
+    /// "Todos" first, then one tab per genre of the installed games, most games first (ties by name).
+    /// Each tab keeps `homeRail` order and is capped at `limit`. Genres are identified by id.
+    public static func homeTabs(_ items: [LibraryItem], genres: [Int: [Genre]], limit: Int = 10) -> [HomeTab] {
+        let ordered = homeRail(items, limit: items.count)
+        var names: [String: Genre] = [:]
+        var members: [String: [String]] = [:]
+        for item in ordered {
+            var seen = Set<String>()
+            for genre in genres[item.appID] ?? [] where seen.insert(genre.id).inserted {
+                if names[genre.id] == nil { names[genre.id] = genre }
+                members[genre.id, default: []].append(item.id)
+            }
+        }
+        let sorted = names.values.sorted { a, b in
+            let (x, y) = (members[a.id]?.count ?? 0, members[b.id]?.count ?? 0)
+            if x != y { return x > y }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+        let all = HomeTab(genre: nil, games: ordered.prefix(limit).map(\.id))
+        return [all] + sorted.map { HomeTab(genre: $0, games: Array((members[$0.id] ?? []).prefix(limit))) }
+    }
+}
