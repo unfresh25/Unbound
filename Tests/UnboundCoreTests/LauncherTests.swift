@@ -27,9 +27,9 @@ import Testing
     @Test func specUsesResolvedBackend() {
         let exe = URL(filePath: "/g/a.exe")
         let withDxvk = launcher().spec(for: exe, arguments: [], in: bottle(dxvk: true))
-        #expect(withDxvk.environment["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=n,b")
+        #expect(withDxvk.environment["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=")
         let without = launcher().spec(for: exe, arguments: [], in: bottle(dxvk: false))
-        #expect(without.environment["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=b")
+        #expect(without.environment["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=")
     }
 
     @Test func logFileNamedByDateAndExe() {

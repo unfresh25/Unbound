@@ -22,16 +22,18 @@ import Testing
         let env = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: ["PATH": "/usr/bin"])
         #expect(env["WINEPREFIX"] == "/B/x")
         #expect(env["WINEDEBUG"] == "-all")
-        #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=n,b")
+        #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=n,b;d3d12,d3d12core=")
         #expect(env["DXVK_ASYNC"] == "1")
-        #expect(env["WINEESYNC"] == "1")
+        // CrossOver's Wine has msync (Mach semaphores), not esync; without it every wait goes through wineserver.
+        #expect(env["WINEMSYNC"] == "1")
+        #expect(env["WINEESYNC"] == nil)
         #expect(env["PATH"] == "/R/Wine Staging.app/wine/bin:/usr/bin")
         #expect(env["LANG"] == nil)  // Wine reads the Mac's language itself
     }
 
     @Test func wined3dEnvironment() {
         let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .wined3d, base: ["LANG": "en_US.UTF-8"])
-        #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=b")
+        #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=")
         #expect(env["DXVK_ASYNC"] == nil)
         #expect(env["LANG"] == "en_US.UTF-8")
     }
@@ -45,12 +47,15 @@ import Testing
         }
     }
 
-    /// Without an ICD manifest the Vulkan loader finds no driver and DXVK gets no adapter.
-    @Test func vulkanLoaderFindsBundledMoltenVK() {
-        let w = WineInstallation(root: URL(filePath: "/R/wine"))
-        let env = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: [:])
-        #expect(env["VK_DRIVER_FILES"] == "/R/wine/share/vulkan/icd.d/MoltenVK_icd.json")
-        #expect(env["VK_ICD_FILENAMES"] == "/R/wine/share/vulkan/icd.d/MoltenVK_icd.json")
+    /// Without D3DMetal, DirectX 12 runs through vkd3d on MoltenVK, which can't build many games'
+    /// pipelines (Just Volleyball closes at launch). Disabling it makes engines fall back to Vulkan.
+    @Test func directX12IsOffWithoutD3DMetal() {
+        let dxvk = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: [:])
+        let wined3d = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .wined3d, base: [:])
+        #expect(dxvk["WINEDLLOVERRIDES"]?.contains("d3d12,d3d12core=") == true)
+        #expect(wined3d["WINEDLLOVERRIDES"]?.contains("d3d12,d3d12core=") == true)
+        let metal = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .d3dMetal, base: [:])
+        #expect(metal["WINEDLLOVERRIDES"]?.contains("d3d12") == false)
     }
 
     @Test func bundledLibrariesComeFirst() {

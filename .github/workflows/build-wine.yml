@@ -66,7 +66,10 @@ jobs:
             HB="$(brew --prefix)"
             # The prebuilt libs have bare install names configure cannot parse; use the names Wine should dlopen.
             export ac_cv_lib_soname_SDL2=libSDL2-2.0.0.dylib ac_cv_lib_soname_freetype=libfreetype.6.dylib \
-              ac_cv_lib_soname_gnutls=libgnutls.30.dylib ac_cv_lib_soname_vulkan=libvulkan.1.dylib
+              ac_cv_lib_soname_gnutls=libgnutls.30.dylib
+            # Load MoltenVK directly, as CrossOver does: through the Vulkan loader, winemac gets no
+            # surface extension and games fall back to slow OpenGL. Empty "vulkan" = not found.
+            export ac_cv_lib_soname_vulkan= ac_cv_lib_soname_MoltenVK=libMoltenVK.dylib
             ../configure \
               CC="/usr/bin/clang -arch x86_64" CXX="/usr/bin/clang++ -arch x86_64" \
               x86_64_CC=x86_64-w64-mingw32-clang i386_CC=i686-w64-mingw32-clang \
@@ -99,9 +102,6 @@ jobs:
           # install also builds import libs, which needs llvm-mingw's dlltool on PATH
           arch -x86_64 /bin/bash -c 'export PATH="$(brew --prefix bison)/bin:$PATH:'"$PWD"'/deps/mingw/bin"; make -C sources/wine/build install DESTDIR="'"$OUT"'"' >/dev/null
           for f in "$GL"/*.dylib; do cp -a "$f" "$OUT/lib/"; done
-          # Vulkan loader manifest for MoltenVK; its library_path (../../../lib) resolves to $OUT/lib.
-          mkdir -p "$OUT/share/vulkan/icd.d"
-          cp "deps/libs/Wine Staging.app/Contents/Resources/wine/share/vulkan/icd.d/MoltenVK_icd.json" "$OUT/share/vulkan/icd.d/"
           # Mono and Gecko installers, so bottles get .NET and MSHTML without a download prompt.
           fetch() { curl -fsSL -o "$2" "$1"; echo "$3  $2" | shasum -a 256 -c -; }
           mkdir -p "$OUT/share/wine/mono" "$OUT/share/wine/gecko"
@@ -140,10 +140,9 @@ jobs:
       - name: Smoke test
         run: |
           OUT="$PWD/out/wine"
-          # The Vulkan manifest must point at a MoltenVK that exists.
-          ICD="$OUT/share/vulkan/icd.d/MoltenVK_icd.json"
-          LIB=$(sed -n 's/.*"library_path" *: *"\([^"]*\)".*/\1/p' "$ICD")
-          test -f "$(dirname "$ICD")/$LIB" || { echo "::error::MoltenVK_icd.json points at a missing $LIB"; exit 1; }
+          # Vulkan must go straight to the bundled MoltenVK (see Configure).
+          grep -aq "libMoltenVK.dylib" "$OUT/lib/wine/x86_64-unix/win32u.so" || { echo "::error::win32u does not load MoltenVK"; exit 1; }
+          test -f "$OUT/lib/libMoltenVK.dylib" || { echo "::error::libMoltenVK.dylib missing"; exit 1; }
           export WINEPREFIX="$RUNNER_TEMP/prefix" WINEDEBUG=-all WINEDLLOVERRIDES="winedbg.exe=d"
           export DYLD_FALLBACK_LIBRARY_PATH="$OUT/lib:/usr/lib"
           "$OUT/bin/wine" wineboot --init

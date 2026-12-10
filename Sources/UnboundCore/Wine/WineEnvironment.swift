@@ -9,7 +9,8 @@ public enum WineEnvironment {
         var env = base
         env["WINEPREFIX"] = prefix.path
         env["WINEDEBUG"] = "-all"
-        env["WINEESYNC"] = "1"
+        // CrossOver's Wine implements msync (Mach semaphores), not esync.
+        env["WINEMSYNC"] = "1"
         let bin = wine.root.appending(path: "bin").path
         env["PATH"] = [bin, base["PATH"]].compactMap { $0 }.joined(separator: ":")
         // LANG is left alone: without it Wine takes the language from the Mac's settings.
@@ -17,10 +18,6 @@ public enum WineEnvironment {
         // SIP strips DYLD_* when a protected binary (/bin/sh, env, nohup…) is in the launch
         // chain, so Wine must be exec'd directly.
         env["DYLD_FALLBACK_LIBRARY_PATH"] = wine.root.appending(path: "lib").path + ":/usr/lib"
-        // The Vulkan loader needs an ICD manifest to find MoltenVK; without it DXVK has no adapter.
-        let icd = wine.root.appending(path: "share/vulkan/icd.d/MoltenVK_icd.json").path
-        env["VK_DRIVER_FILES"] = icd
-        env["VK_ICD_FILENAMES"] = icd  // older loaders
         // Never start Wine's crash debugger: a crash loop once spawned thousands of
         // winedbg processes and froze the Mac. A crashing program just exits.
         var overrides = [crashDebuggerOff]
@@ -32,6 +29,11 @@ public enum WineEnvironment {
             overrides.append("d3d9,d3d10core,d3d11,dxgi=b")
         case .d3dMetal, .automatic:
             break
+        }
+        // Without D3DMetal, DirectX 12 goes through vkd3d on MoltenVK, which can't build many
+        // games' pipelines. With it disabled, engines such as Godot fall back to Vulkan.
+        if backend == .dxvk || backend == .wined3d {
+            overrides.append("d3d12,d3d12core=")
         }
         env["WINEDLLOVERRIDES"] = overrides.joined(separator: ";")
         return env
