@@ -16,6 +16,12 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: p.bottles.path))
     }
 
+    @Test func appPathsHaveNewFolders() {
+        let p = AppPaths(root: URL(filePath: "/tmp/r"))
+        #expect(p.achievementIcons == p.root.appending(path: "AchievementIcons"))
+        #expect(p.storeInfo == p.root.appending(path: "StoreInfo"))
+    }
+
     @Test func standardRoot() {
         #expect(AppPaths.standard.root.path.hasSuffix("Library/Application Support/Unbound"))
     }

@@ -27,6 +27,8 @@ public struct AppPaths: Sendable, Equatable {
     public var logs: URL { root.appending(path: "Logs") }
     public var downloads: URL { root.appending(path: "Downloads") }
     public var artwork: URL { root.appending(path: "Artwork") }
+    public var achievementIcons: URL { root.appending(path: "AchievementIcons") }
+    public var storeInfo: URL { root.appending(path: "StoreInfo") }
     public var libraryState: URL { root.appending(path: "library.json") }
 
     public func runtime(_ id: String) -> URL { runtimes.appending(path: id) }

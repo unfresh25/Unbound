@@ -51,6 +51,14 @@ public struct SteamLibraryReader: Sendable {
         return folders
     }
 
+    /// The owner's achievements for a game, from Steam's local stats cache; `nil` when unknown.
+    public func achievements(appID: Int, owner: UInt64?, languages: [String]) -> [Achievement]? {
+        guard let owner, owner >= Self.steamID64Base else { return nil }
+        return AchievementReader.read(
+            statsDir: install.root.appending(path: "appcache/stats"),
+            appID: appID, accountID: owner - Self.steamID64Base, languages: languages)
+    }
+
     public func steamappsFolders() -> [URL] {
         libraryFolders().map { $0.appending(path: "steamapps") }
     }
