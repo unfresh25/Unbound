@@ -1,27 +1,45 @@
-# Fase 1: viabilidad (en curso)
+# Fase 1: viabilidad
 
-Fecha: 2026-12-09 · Equipo: Mac mini M4, macOS 26.7.3, Rosetta 2 instalado.
+Fechas: 2026-12-09 y 2026-12-10 · Equipo: Mac mini M4, macOS 26.7.3, Rosetta 2 instalado.
+
+## Resultados con el Wine de Unbound (`wine-cx-26.3.0-2`)
+
+Compilado en GitHub Actions a partir del código fuente de CrossOver 26.3.0, más `patches/wine/` ([release](https://github.com/unfresh25/Unbound/releases/tag/wine-cx-26.3.0-2)).
 
 | Comprobación | Resultado | Notas |
 |---|---|---|
-| Wine Staging 11.23 instala, bottle arranca, `cmd /c echo` | ✅ | Test de integración real, 42 s |
-| Ventanas Win32 normales (Bloc de notas) | ✅ | Se ven y se cierran con `unbound kill` |
-| Instalar Steam de Windows (`SteamSetup.exe /S`) | ✅ | 3 s |
-| Steam se actualiza y arranca su interfaz (steamwebhelper/CEF) | ✅ | Procesos vivos, logs sin errores graves |
-| Ventana de login de Steam visible | ❌ | La ventana "Sign in to Steam" existe (700×440, en el centro) pero se dibuja transparente |
-| …con `-cef-disable-gpu-compositing -cef-disable-sandbox` | ❌ | Igual |
-| …añadiendo `-cef-disable-gpu` | ❌ | Igual |
-| …con Wine Devel 11.23 (Gcenx) | ❌ | Igual |
-| …con motor de Sikarugir basado en CrossOver 24.0.7 | ⚠️ sin resultado | Necesita las librerías de su plantilla (libinotify, FreeType). Con ellas arranca el bottle, pero el instalador de Steam se colgó. Se dejó de lado |
-| Steam login / tienda / descarga | ⏸ | Bloqueado por la ventana invisible |
-| Just Volleyball (wined3d / DXVK, mando, online) | ⏸ | Bloqueado |
+| Unbound descarga e instala el Wine (`unbound runtime install`) | ✅ | Comprueba el SHA-256 |
+| El bottle de Steam pasa al Wine nuevo (`wineboot -u`) | ✅ | Hay que desactivar Mono (`mscoree,mshtml=`) o aparece su instalador |
+| Steam arranca con `unbound run` | ✅ | |
+| Ventana de login de Steam visible | ✅ | Gracias al parche de `kernelbase` (ver diagnóstico) |
+| Login, biblioteca, tienda, descarga | ✅ | El dueño inició sesión e instaló Just Volleyball (279 MB) |
+| Just Volleyball abre y se juega | ✅ | Sin D3DMetal. Detecta "Apple M4". Una partida completa, va bien |
+| Just Volleyball con mando | ⏳ | Pendiente de confirmar |
+| Just Volleyball online | ⏳ | Pendiente de confirmar |
 | Hollow Knight nativo vía Steam de Mac | ⏸ | Steam de Mac no está instalado en este equipo |
-| D3DMetal con Wine Staging | ⏸ | Sin investigar |
+| D3DMetal | ⏸ | Opcional, sin investigar |
 
-## Diagnóstico provisional
+## Diagnóstico de la ventana de Steam
 
-Wine dibuja bien las ventanas Win32 clásicas, pero no las de la interfaz moderna de Steam (Chromium/CEF, ventanas sin borde por capas). Pasa con Staging y con Devel 11.23, así que parece un fallo del controlador de Mac de Wine que no es de una sola compilación. CrossOver 26 y el Wine del GPTK llevan parches propios para esto.
+Con Wine Staging/Devel 11.23 la ventana de login se dibujaba transparente, y con el Wine de CrossOver sin parchear se dibujaba negra o no aparecía. La causa: el proceso de GPU del navegador de Steam (`steamwebhelper`, CEF) falla tres veces al crear su superficie OpenGL, y Steam cierra el navegador. Si se fuerza el dibujo por software con `-cef-disable-gpu`, Steam añade también `--disable-gpu-compositing`, y la ventana sale negra.
+
+CrossOver arranca `steamwebhelper` con `--no-sandbox --in-process-gpu --disable-gpu` (su log dice `Disabled/CommandLine`). Esas opciones no salen de Steam ni del código fuente publicado de CrossOver; probando su bottle con nuestro Wine, Steam falla igual, así que vienen de una parte compilada que no está en el código publicado. Unbound las añade con un parche propio en `kernelbase` (`patches/wine/0001-steamwebhelper-cef-switches.patch`). Steam dibuja su interfaz por CPU, igual que en CrossOver; los juegos no se ven afectados.
+
+## Intentos anteriores (Wine Staging 11.23)
+
+| Comprobación | Resultado |
+|---|---|
+| Wine instala, bottle arranca, `cmd /c echo`, Bloc de notas | ✅ |
+| Instalar Steam (`SteamSetup.exe /S`), se actualiza y arranca | ✅ |
+| Ventana de login visible (también con flags de CEF y con Wine Devel) | ❌ transparente |
+| Motor de Sikarugir basado en CrossOver 24.0.7 | ⚠️ el instalador de Steam se colgó |
+
+## Pendientes para Unbound
+
+- Desactivar el depurador de fallos de Wine en todos los bottles (en el de Steam se hizo a mano por registro). Un bucle de `winedbg` llegó a bloquear el Mac.
+- Actualizar bottles al cambiar de Wine sin que salga el instalador de Mono.
+- Steam se reinició solo con `-silent` y su ventana quedó oculta hasta volver a abrirlo.
 
 ## Decisión
 
-Pendiente. Ver el mensaje al dueño del proyecto.
+Viable. El objetivo principal (Steam de Windows y Just Volleyball sin D3DMetal) funciona. Falta confirmar mando y online.
