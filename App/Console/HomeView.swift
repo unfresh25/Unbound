@@ -13,7 +13,17 @@ struct HomeView: View {
         let tabKey = nav.tabs[safe: nav.tabIndex].map { $0.genre?.id ?? "" }
 
         ZStack(alignment: .topLeading) {
-            BackdropView(item: model.focusedItem)
+            BackdropView(item: model.focusedItem) {
+                // Over the art, under the gradients, the row, the tabs and the hints.
+                ZStack {
+                    if let url = model.trailerURL {
+                        IdleTrailer(url: url)
+                            .id(url)
+                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                    }
+                }
+                .animation(.easeOut(duration: 0.2), value: model.trailerURL)
+            }
 
             ConsoleTopBar()
 
@@ -40,5 +50,20 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+/// The trailer stays invisible until its first frame is ready, then fades over the art in 400 ms;
+/// a link that never plays shows nothing. Both fades are opacity only, so Reduce Motion keeps them.
+private struct IdleTrailer: View {
+    let url: URL
+
+    @Environment(ConsoleModel.self) private var model
+    @State private var ready = false
+
+    var body: some View {
+        TrailerView(url: url, onReady: { ready = true }, onEnd: { model.trailerEnded(url) })
+            .opacity(ready ? 1 : 0)
+            .animation(.easeOut(duration: 0.4), value: ready)
     }
 }

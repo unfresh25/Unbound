@@ -27,6 +27,8 @@ final class ConsoleModel {
     private(set) var storeInfo: [Int: StoreInfo] = [:]
     /// The open page's achievements; nil while unknown or when the game shows none.
     private(set) var pageAchievements: [Achievement]?
+    /// Home's idle trailer: set while it plays (even before its first frame shows), nil otherwise.
+    private(set) var trailerURL: URL?
 
     let input = InputController()
 
@@ -58,9 +60,22 @@ final class ConsoleModel {
     @ObservationIgnored private var owner: UInt64?
     /// Set while Unbound waits to quit; a game ending then doesn't bring the console back.
     @ObservationIgnored var isQuitting = false
+    @ObservationIgnored private var idle = IdleTimer(now: .now)
+    /// Ticks the idle timer once a second, only while Unbound is the active app.
+    @ObservationIgnored private var idleTask: Task<Void, Never>?
+    /// The game the idle count is for; a new one starts the count again.
+    @ObservationIgnored private var idleItemID: String?
+    @ObservationIgnored private var appObservers: [NSObjectProtocol] = []
 
     init() {
         input.onAction = { [weak self] action in self?.handle(action) }
+        let center = NotificationCenter.default
+        appObservers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopIdleClock() }
+        })
+        appObservers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.startIdleClock() }
+        })
     }
 
     // MARK: - Lookups
@@ -99,6 +114,7 @@ final class ConsoleModel {
         await locateSteam()
         reloadLibrary(refreshingStore: true)
         watchLibrary()
+        if NSApp.isActive, idleTask == nil { startIdleClock() }
     }
 
     private func locateSteam() async {
@@ -192,7 +208,9 @@ final class ConsoleModel {
 
     var isInstallingSteam: Bool { installStep != nil || installFailed }
 
+    /// Every input stops the trailer before doing what it does.
     func handle(_ action: ConsoleAction) {
+        noteInput()
         if isInstallingSteam {
             handleInstallScreen(action)
             return
@@ -209,37 +227,100 @@ final class ConsoleModel {
     // MARK: - Clicks
 
     func focusDialog(_ index: Int) {
+        noteInput()
         navigator.focusDialog(index)
         syncPageAchievements()
     }
 
     func selectTab(_ index: Int) {
+        noteInput()
         navigator.selectTab(index)
         syncPageAchievements()
     }
 
     func focusRail(_ index: Int) {
+        noteInput()
         navigator.focusRail(index)
         syncPageAchievements()
     }
 
     func focusLibrary(_ index: Int) {
+        noteInput()
         navigator.focusLibrary(index)
         syncPageAchievements()
     }
 
     func focusPage(_ target: PageFocus) {
+        noteInput()
         navigator.focusPage(target)
         syncPageAchievements()
     }
 
     func selectPageTab(_ tab: PageTab) {
+        noteInput()
         navigator.selectPageTab(tab)
         syncPageAchievements()
     }
 
     func setLibraryColumns(_ columns: Int) {
         navigator.setLibraryColumns(columns)
+    }
+
+    // MARK: - Idle trailer
+
+    /// Any pad, keyboard, click or mouse movement over the window: stops the trailer at once
+    /// and starts the 30 s count again.
+    func noteInput() {
+        idle.noteInput(at: .now)
+        if trailerURL != nil { trailerURL = nil }
+    }
+
+    /// The trailer finished or couldn't play; the art comes back and the count starts again.
+    func trailerEnded(_ url: URL) {
+        guard trailerURL == url else { return }
+        idle.trailerEnded(at: .now)
+        trailerURL = nil
+    }
+
+    private func startIdleClock() {
+        idleTask?.cancel()
+        idle.noteInput(at: .now)
+        idleTask = Task { [weak self] in
+            while true {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                self?.tickIdle()
+            }
+        }
+    }
+
+    /// In the background nothing ticks, and the trailer is let go.
+    private func stopIdleClock() {
+        idleTask?.cancel()
+        idleTask = nil
+        noteInput()
+    }
+
+    private func tickIdle() {
+        let now = Date.now
+        if navigator.focusedItemID != idleItemID {
+            idleItemID = navigator.focusedItemID
+            idle.noteInput(at: now)
+        }
+        let trailer = idleTrailer
+        if idle.tick(at: now, eligible: trailer != nil) {
+            trailerURL = trailer
+        } else if trailerURL != nil, !idle.isPlaying || trailerURL != trailer {
+            noteInput()
+        }
+    }
+
+    /// The focused game's trailer when Home may play it: on view with no page or panel, Unbound
+    /// in front and no game opening or running. Nil otherwise, or when the game has none.
+    private var idleTrailer: URL? {
+        guard navigator.screen == .home, navigator.page == nil, navigator.dialog == nil,
+              let item = focusedItem, NSApp.isActive, !tracker.isWatching,
+              !isInstallingSteam, !isQuitting else { return nil }
+        return storeInfo[item.appID]?.trailer
     }
 
     // MARK: - Achievements
@@ -484,6 +565,7 @@ final class ConsoleModel {
     }
 
     func chooseInstallOption(retry: Bool) {
+        noteInput()
         installFailed = false
         if retry { Task { await installSteam() } }
     }

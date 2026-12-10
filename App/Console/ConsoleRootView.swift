@@ -36,11 +36,14 @@ struct ConsoleRootView: View {
                 .padding(.trailing, 34)
         }
         .ignoresSafeArea()
+        // Moving the mouse over the window counts as input for the idle trailer.
+        .onContinuousHover { _ in model.noteInput() }
         .preferredColorScheme(.dark)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
         .onKeyPress { press in
+            model.noteInput()
             guard let action = model.input.keyboardAction(for: press) else { return .ignored }
             model.handle(action)
             return .handled

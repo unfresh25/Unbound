@@ -3,13 +3,21 @@ import SwiftUI
 import UnboundCore
 
 /// The focused game's art behind everything, with the gradients that keep text readable
-/// even over a flat, bright background. Crossfades when the game changes.
-struct BackdropView: View {
+/// even over a flat, bright background. Crossfades when the game changes. `overArt` sits on the
+/// art and under the gradients (Home's idle trailer).
+struct BackdropView<OverArt: View>: View {
     let item: LibraryItem?
     /// Extra darkening for screens with a lot on top (the Games grid).
     var dim: Double = 0
+    @ViewBuilder var overArt: () -> OverArt
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(item: LibraryItem?, dim: Double = 0, @ViewBuilder overArt: @escaping () -> OverArt) {
+        self.item = item
+        self.dim = dim
+        self.overArt = overArt
+    }
 
     var body: some View {
         ZStack {
@@ -40,6 +48,8 @@ struct BackdropView: View {
                 }
                 .clipped()
 
+            overArt()
+
             LinearGradient(
                 stops: [
                     .init(color: .consoleBackground.opacity(0.70), location: 0),
@@ -64,6 +74,12 @@ struct BackdropView: View {
         .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.25), value: item?.id)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+extension BackdropView where OverArt == EmptyView {
+    init(item: LibraryItem?, dim: Double = 0) {
+        self.init(item: item, dim: dim) { EmptyView() }
     }
 }
 
