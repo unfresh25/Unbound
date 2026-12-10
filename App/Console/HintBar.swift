@@ -11,12 +11,11 @@ struct HintBar: View {
             ForEach(Array(currentHints.enumerated()), id: \.offset) { _, hint in
                 HStack(spacing: 7) {
                     ButtonGlyphView(glyph: model.input.glyph(for: hint.action))
-                        .foregroundStyle(Color.consoleInk)
                     Text(hint.label)
                         .textCase(.uppercase)
-                        .font(.system(size: 12, weight: .semibold))
-                        .tracking(0.6)
-                        .foregroundStyle(Color.consoleSoft)
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.77)
+                        .foregroundStyle(.white)
                 }
             }
         }
@@ -40,14 +39,19 @@ struct HintBar: View {
             return [Hint(action: .back, label: "Cerrar"), Hint(action: .confirm, label: "Elegir")]
         }
         if let page = nav.page {
-            let confirm: LocalizedStringKey = page.focus == .playButton ? "Jugar" : "Elegir"
-            return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: confirm)]
+            let back = Hint(action: .back, label: "Volver")
+            switch page.focus {
+            case .playButton: return [back, Hint(action: .confirm, label: "Jugar")]
+            case .filter: return [back, Hint(action: .confirm, label: "Filtrar")]
+            case .option: return [back, Hint(action: .confirm, label: "Elegir")]
+            case .achievement: return [back]
+            }
         }
         let menu = Hint(action: .menu, label: "Menú")
-        let gameHints = [Hint(action: .options, label: "Página del juego"), Hint(action: .confirm, label: "Jugar")]
+        let gameHints = [Hint(action: .options, label: "Detalles"), Hint(action: .confirm, label: "Jugar")]
         switch nav.screen {
         case .home:
-            guard nav.steamInstalled else { return [Hint(action: .confirm, label: "Instalar Steam")] }
+            guard nav.steamInstalled else { return [menu, Hint(action: .confirm, label: "Instalar Steam")] }
             return nav.focusedItemID == nil ? [menu] : [menu] + gameHints
         case .library:
             let back = Hint(action: .back, label: "Atrás")

@@ -56,10 +56,10 @@ final class InputController {
 
     func glyph(for action: ConsoleAction) -> ButtonGlyph {
         if let controller, let symbol = symbol(for: action, on: controller) {
-            return .symbol(symbol)
+            return .symbol(filledSymbol(symbol))
         }
         if usingHID, let symbol = hidSymbol(for: action) {
-            return .symbol(symbol)
+            return .symbol(filledSymbol(symbol))
         }
         return .key(keyLabel(for: action))
     }
