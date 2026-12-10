@@ -96,6 +96,21 @@ jobs:
             echo "::error::build references Homebrew paths"; exit 1
           fi
 
+      - name: Package
+        run: |
+          NAME="wine-cx-${CX_VERSION}-${BUILD_REV}-macos-x64.tar.xz"
+          tar -cJf "$NAME" -C out wine
+          shasum -a 256 "$NAME" | tee "$NAME.sha256"
+          echo "ASSET=$NAME" >> "$GITHUB_ENV"
+
+      # Saved before the smoke test so a later failure never needs another 90-minute build.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wine-cx-${{ env.CX_VERSION }}-${{ env.BUILD_REV }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
+
       - name: Smoke test
         run: |
           OUT="$PWD/out/wine"
@@ -105,20 +120,6 @@ jobs:
           "$OUT/bin/wine" cmd /c echo unbound-ok | tee out.txt
           grep -q unbound-ok out.txt
           "$OUT/bin/wineserver" -k || true
-
-      - name: Package
-        run: |
-          NAME="wine-cx-${CX_VERSION}-${BUILD_REV}-macos-x64.tar.xz"
-          tar -cJf "$NAME" -C out wine
-          shasum -a 256 "$NAME" | tee "$NAME.sha256"
-          echo "ASSET=$NAME" >> "$GITHUB_ENV"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wine-cx-${{ env.CX_VERSION }}-${{ env.BUILD_REV }}
-          path: |
-            ${{ env.ASSET }}
-            ${{ env.ASSET }}.sha256
 
       - name: Release
         if: ${{ inputs.publish }}
