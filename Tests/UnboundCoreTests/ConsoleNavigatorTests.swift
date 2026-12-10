@@ -118,7 +118,7 @@ import Testing
         var nav = navigator()
         #expect(nav.handle(.confirm) == .play("a"))
         press(&nav, .options)
-        #expect(nav.page == OpenPage(itemID: "a", focus: .play))
+        #expect(nav.page == OpenPage(itemID: "a", tab: .play, focus: .playButton, filter: .all))
         press(&nav, .back)
         #expect(nav.page == nil)
         press(&nav, .right)
@@ -237,7 +237,7 @@ import Testing
         press(&nav, .right)
         #expect(nav.handle(.confirm) == .play("b"))
         press(&nav, .options)
-        #expect(nav.page == OpenPage(itemID: "b", focus: .play))
+        #expect(nav.page == OpenPage(itemID: "b", tab: .play, focus: .playButton, filter: .all))
         press(&nav, .back)
         #expect(nav.page == nil)
         #expect(nav.screen == .library && nav.focusedItemID == "b")
@@ -366,43 +366,282 @@ import Testing
 
     // MARK: - Page
 
-    @Test func pageNavigation() {
-        var nav = navigator()
-        press(&nav, .right, .options, .left)
-        #expect(nav.page?.focus == .option(0))
-        press(&nav, .down, .down, .down)
-        #expect(nav.page?.focus == .option(2))
-        press(&nav, .right)
-        #expect(nav.page?.focus == .play)
-        press(&nav, .left, .down)
-        #expect(nav.page?.focus == .option(1))
-        #expect(nav.handle(.confirm) == .revealFiles("b"))
-        press(&nav, .up)
-        #expect(nav.handle(.confirm) == .toggleFavorite("b"))
-        press(&nav, .down, .down)
-        #expect(nav.handle(.confirm) == .uninstall("b"))
-        press(&nav, .right)
-        #expect(nav.handle(.confirm) == .play("b"))
+    /// "a"'s page, opened from Home, with achievements if given.
+    func pageNavigator(antiCheat: Set<String> = [], unlocked: [Bool]? = nil) -> ConsoleNavigator {
+        var nav = navigator(antiCheat: antiCheat)
+        press(&nav, .options)
+        if let unlocked { nav.setPageAchievements(itemID: "a", unlocked: unlocked) }
+        return nav
     }
 
-    @Test func pagePlayAsksAboutAntiCheatToo() {
-        var nav = navigator(antiCheat: ["a"])
-        press(&nav, .options)
+    @Test func pageOpensOnPlayButtonInPlayTab() {
+        var nav = navigator()
+        press(&nav, .right, .options)
+        #expect(nav.page == OpenPage(itemID: "b", tab: .play, focus: .playButton, filter: .all))
+        #expect(nav.pageTabs == [.play, .manage])
+
+        // Reopening forgets the last page's tab, focus and achievements.
+        nav.setPageAchievements(itemID: "b", unlocked: [true, false])
+        press(&nav, .nextSection, .left, .right, .confirm)
+        #expect(nav.page?.filter == .unlocked)
+        press(&nav, .back, .options)
+        #expect(nav.page == OpenPage(itemID: "b", tab: .play, focus: .playButton, filter: .all))
+        #expect(nav.pageTabs == [.play, .manage])
+        #expect(navigator().pageTabs == [])
+    }
+
+    @Test func playTabLeftDoesNothing() {
+        var nav = pageNavigator(unlocked: [true])
+        press(&nav, .left, .up, .down, .right)
+        #expect(nav.page?.tab == .play)
+        #expect(nav.page?.focus == .playButton)
+    }
+
+    @Test func achievementsTabNeedsAchievements() {
+        var nav = pageNavigator()
+        #expect(nav.pageTabs == [.play, .manage])
+        press(&nav, .nextSection)
+        #expect(nav.page?.tab == .manage)
+
+        press(&nav, .previousSection)
+        nav.setPageAchievements(itemID: "a", unlocked: [true, false, true])
+        #expect(nav.pageTabs == [.play, .achievements, .manage])
+        press(&nav, .nextSection)
+        #expect(nav.page?.tab == .achievements)
+
+        nav.setPageAchievements(itemID: "a", unlocked: nil)
+        #expect(nav.pageTabs == [.play, .manage])
+        nav.setPageAchievements(itemID: "a", unlocked: [])
+        #expect(nav.pageTabs == [.play, .manage])
+    }
+
+    @Test func tabSwitchKeepsPlayButtonOrGoesToFirstLeft() {
+        var nav = pageNavigator(unlocked: [true, false, true])
+        press(&nav, .nextSection)
+        #expect(nav.page?.tab == .achievements)
+        #expect(nav.page?.focus == .playButton)
+        press(&nav, .nextSection, .left, .down)
+        #expect(nav.page?.tab == .manage)
+        #expect(nav.page?.focus == .option(.files))
+
+        press(&nav, .previousSection)
+        #expect(nav.page?.tab == .achievements)
+        #expect(nav.page?.focus == .filter(.all))
+
+        var toPlay = nav
+        press(&toPlay, .previousSection)
+        #expect(toPlay.page?.tab == .play)
+        #expect(toPlay.page?.focus == .playButton)  // nothing to focus on the left
+        press(&toPlay, .previousSection)
+        #expect(toPlay.page?.tab == .play)  // doesn't wrap
+
+        press(&nav, .nextSection)
+        #expect(nav.page?.tab == .manage)
+        #expect(nav.page?.focus == .option(.favorite))
+        press(&nav, .nextSection)
+        #expect(nav.page?.tab == .manage)  // doesn't wrap
+        #expect(nav.page?.focus == .option(.favorite))
+    }
+
+    @Test func achievementGridMoves() {
+        var nav = pageNavigator(unlocked: [true, true, false, false, false])
+        press(&nav, .nextSection, .left)
+        #expect(nav.page?.focus == .filter(.all))
+        press(&nav, .down)
+        #expect(nav.page?.focus == .achievement(0))
         #expect(nav.handle(.confirm) == nil)
-        #expect(nav.dialog?.kind == .antiCheat(itemID: "a"))
+        #expect(nav.page?.focus == .achievement(0))
+        press(&nav, .right)
+        #expect(nav.page?.focus == .achievement(1))
+        press(&nav, .right)
+        #expect(nav.page?.focus == .playButton)
+        press(&nav, .left)
+        #expect(nav.page?.focus == .achievement(1))
+
+        press(&nav, .down)
+        #expect(nav.page?.focus == .achievement(3))
+        press(&nav, .down)
+        #expect(nav.page?.focus == .achievement(3))  // there is no 5th
+        press(&nav, .left, .left)
+        #expect(nav.page?.focus == .achievement(2))  // first column: ← stops
+        press(&nav, .down, .right)
+        #expect(nav.page?.focus == .playButton)  // the odd last one has no right neighbour
+        press(&nav, .left)
+        #expect(nav.page?.focus == .achievement(4))
+
+        press(&nav, .up, .up)
+        #expect(nav.page?.focus == .achievement(0))
+        press(&nav, .up)
+        #expect(nav.page?.focus == .filter(.all))
+        press(&nav, .up)
+        #expect(nav.page?.focus == .filter(.all))
     }
 
-    @Test func clickFocusesPageControls() {
+    @Test func filterRowMovesAndApplies() {
+        var nav = pageNavigator(unlocked: [false, true, false])
+        press(&nav, .nextSection, .left, .left)
+        #expect(nav.page?.focus == .filter(.all))
+        press(&nav, .right)
+        #expect(nav.page?.focus == .filter(.unlocked))
+        #expect(nav.page?.filter == .all)  // moving doesn't apply
+        press(&nav, .right)
+        #expect(nav.page?.focus == .filter(.locked))
+        press(&nav, .right)
+        #expect(nav.page?.focus == .playButton)
+        press(&nav, .left, .left)
+        #expect(nav.page?.focus == .filter(.unlocked))
+
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.page?.filter == .unlocked)
+        #expect(nav.page?.focus == .achievement(0))
+        press(&nav, .down)
+        #expect(nav.page?.focus == .achievement(0))  // one unlocked: nothing below
+        press(&nav, .up, .down)
+        #expect(nav.page?.focus == .achievement(0))
+
+        // The filter stays while the page is open.
+        press(&nav, .nextSection, .previousSection)
+        #expect(nav.page?.focus == .filter(.unlocked))
+
+        var none = pageNavigator(unlocked: [false, false])
+        press(&none, .nextSection, .left, .right, .confirm)
+        #expect(none.page?.filter == .unlocked)
+        #expect(none.page?.focus == .filter(.unlocked))
+        press(&none, .down)
+        #expect(none.page?.focus == .filter(.unlocked))
+    }
+
+    @Test func manageOptionsAndCommands() {
+        var nav = pageNavigator()
+        press(&nav, .nextSection, .left, .up)
+        #expect(nav.page?.focus == .option(.favorite))
+        #expect(nav.handle(.confirm) == .toggleFavorite("a"))
+        press(&nav, .down)
+        #expect(nav.page?.focus == .option(.files))
+        #expect(nav.handle(.confirm) == .revealFiles("a"))
+        press(&nav, .down, .down)
+        #expect(nav.page?.focus == .option(.uninstall))
+        #expect(nav.handle(.confirm) == .uninstall("a"))
+        press(&nav, .right)
+        #expect(nav.page?.focus == .playButton)
+        press(&nav, .up, .down, .right)
+        #expect(nav.page?.focus == .playButton)
+        press(&nav, .left)
+        #expect(nav.page?.focus == .option(.uninstall))
+    }
+
+    @Test func playButtonConfirmPlays() {
+        var nav = pageNavigator()
+        #expect(nav.handle(.confirm) == .play("a"))
+
+        var guarded = pageNavigator(antiCheat: ["a"])
+        #expect(guarded.handle(.confirm) == nil)
+        #expect(guarded.dialog?.kind == .antiCheat(itemID: "a"))
+        #expect(guarded.handle(.confirm) == .forcePlay("a"))
+
+        // B closes the page from anywhere, back to the same game.
+        var library = navigator()
+        openLibrary(&library)
+        press(&library, .right, .options)
+        library.setPageAchievements(itemID: "b", unlocked: [true, true])
+        press(&library, .nextSection, .left, .down, .right)
+        #expect(library.page?.focus == .achievement(1))
+        #expect(library.handle(.back) == nil)
+        #expect(library.page == nil)
+        #expect(library.screen == .library)
+        #expect(library.focusedItemID == "b")
+    }
+
+    @Test func achievementFocusClampsWhenListShrinks() {
+        var nav = pageNavigator(unlocked: [true, true, true, true, true])
+        press(&nav, .nextSection, .left, .down, .down, .down)
+        #expect(nav.page?.focus == .achievement(4))
+        nav.setPageAchievements(itemID: "a", unlocked: [true, false])
+        #expect(nav.page?.focus == .achievement(1))
+
+        // The remembered left focus clamps too.
+        press(&nav, .right)
+        #expect(nav.page?.focus == .playButton)
+        nav.setPageAchievements(itemID: "a", unlocked: [true])
+        press(&nav, .left)
+        #expect(nav.page?.focus == .achievement(0))
+
+        // An emptied filtered list leaves the focus on its filter.
+        press(&nav, .up, .right, .confirm)
+        #expect(nav.page?.focus == .achievement(0))
+        nav.setPageAchievements(itemID: "a", unlocked: [false, false])
+        #expect(nav.page?.focus == .filter(.unlocked))
+    }
+
+    @Test func achievementsTabVanishesWhileOpen() {
+        var nav = pageNavigator(unlocked: [true])
+        press(&nav, .nextSection, .left, .down)
+        #expect(nav.page?.focus == .achievement(0))
+        nav.setPageAchievements(itemID: "a", unlocked: nil)
+        #expect(nav.page?.tab == .play)
+        #expect(nav.page?.focus == .playButton)
+
+        var manage = pageNavigator(unlocked: [true])
+        press(&manage, .nextSection, .nextSection, .left)
+        manage.setPageAchievements(itemID: "a", unlocked: nil)
+        #expect(manage.page?.tab == .manage)
+        #expect(manage.page?.focus == .option(.favorite))
+    }
+
+    @Test func staleAchievementsForOtherGameIgnored() {
+        var nav = pageNavigator()
+        nav.setPageAchievements(itemID: "b", unlocked: [true])
+        #expect(nav.pageTabs == [.play, .manage])
+
+        var known = pageNavigator(unlocked: [true])
+        known.setPageAchievements(itemID: "b", unlocked: nil)
+        #expect(known.pageTabs == [.play, .achievements, .manage])
+
+        var closed = navigator()
+        closed.setPageAchievements(itemID: "a", unlocked: [true])
+        press(&closed, .options)
+        #expect(closed.pageTabs == [.play, .manage])
+    }
+
+    @Test func clickFocusesPageControlsAndTabs() {
         var nav = navigator()
-        nav.focusPage(.option(2))
+        nav.focusPage(.option(.uninstall))
+        nav.selectPageTab(.manage)
         #expect(nav.page == nil)
+
         press(&nav, .options)
-        nav.focusPage(.option(2))
-        #expect(nav.page?.focus == .option(2))
-        nav.focusPage(.option(7))
-        #expect(nav.page?.focus == .option(2))
-        nav.focusPage(.play)
-        #expect(nav.page?.focus == .play)
+        nav.focusPage(.option(.uninstall))
+        #expect(nav.page?.focus == .playButton)  // not on this tab
+        nav.selectPageTab(.achievements)
+        #expect(nav.page?.tab == .play)  // no achievements
+        nav.selectPageTab(.manage)
+        #expect(nav.page?.tab == .manage)
+        #expect(nav.page?.focus == .playButton)
+        nav.focusPage(.option(.uninstall))
+        #expect(nav.page?.focus == .option(.uninstall))
+        nav.focusPage(.filter(.all))
+        #expect(nav.page?.focus == .option(.uninstall))
+        nav.focusPage(.playButton)
+        press(&nav, .left)
+        #expect(nav.page?.focus == .option(.uninstall))
+
+        nav.setPageAchievements(itemID: "a", unlocked: [true, false, true])
+        nav.selectPageTab(.achievements)
+        #expect(nav.page?.tab == .achievements)
+        #expect(nav.page?.focus == .filter(.all))
+        nav.focusPage(.achievement(2))
+        #expect(nav.page?.focus == .achievement(2))
+        nav.focusPage(.achievement(3))
+        #expect(nav.page?.focus == .achievement(2))
+        nav.focusPage(.filter(.locked))
+        #expect(nav.page?.focus == .filter(.locked))
+        #expect(nav.page?.filter == .all)
+
+        nav.present(.menu)
+        nav.focusPage(.playButton)
+        nav.selectPageTab(.play)
+        #expect(nav.page?.tab == .achievements)
+        #expect(nav.page?.focus == .filter(.locked))
     }
 
     // MARK: - Dialogs

@@ -21,6 +21,11 @@ public struct ConsoleNavigator: Sendable, Equatable {
         tabs.indices.contains(tabIndex) ? tabs[tabIndex].games : []
     }
 
+    /// The open page's tabs: Logros only once its achievements are known.
+    public var pageTabs: [PageTab] {
+        page?.tabs ?? []
+    }
+
     /// The game whose artwork should fill the background.
     public var focusedItemID: String? {
         if let page { return page.itemID }
@@ -60,6 +65,14 @@ public struct ConsoleNavigator: Sendable, Equatable {
             dialog.focused = dialog.options.firstIndex(of: focused) ?? 0
             self.dialog = dialog
         }
+    }
+
+    /// Which of the open page's achievements are unlocked, in display order; nil (or none) when
+    /// the game shows no achievements. Ignored unless `itemID` is the open page's game.
+    public mutating func setPageAchievements(itemID: String, unlocked: [Bool]?) {
+        guard var page, page.itemID == itemID else { return }
+        page.setAchievements(unlocked)
+        self.page = page
     }
 
     public mutating func setLibraryColumns(_ n: Int) {
@@ -108,11 +121,17 @@ public struct ConsoleNavigator: Sendable, Equatable {
         libraryIndex = index
     }
 
-    /// A click on the open game page.
+    /// A click on a control of the open game page's current tab.
     public mutating func focusPage(_ target: PageFocus) {
+        guard dialog == nil, var page, page.canFocus(target) else { return }
+        page.move(to: target)
+        self.page = page
+    }
+
+    /// A click on one of the open game page's tabs. Like LB/RB.
+    public mutating func selectPageTab(_ tab: PageTab) {
         guard dialog == nil, var page else { return }
-        if case .option(let i) = target, PageOption(rawValue: i) == nil { return }
-        page.focus = target
+        page.select(tab)
         self.page = page
     }
 
@@ -186,7 +205,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     }
 
     private mutating func openPage(_ id: String) {
-        page = OpenPage(itemID: id, focus: .play)
+        page = OpenPage(itemID: id)
     }
 
     /// Opens the Library on the game focused now, if it is there.
@@ -245,33 +264,23 @@ public struct ConsoleNavigator: Sendable, Equatable {
     private mutating func handlePage(_ action: ConsoleAction) -> ConsoleCommand? {
         guard var page else { return nil }
         let id = page.itemID
-        let last = PageOption.allCases.count - 1
         switch (page.focus, action) {
         case (_, .back):
             self.page = nil
             return nil
-        case (.play, .left), (.play, .up):
-            page.focus = .option(0)
-        case (.play, .confirm):
+        case (.playButton, .confirm):
             return play(id)
-        case (.option, .right):
-            page.focus = .play
-        case (.option(let i), .up):
-            page.focus = .option(max(i - 1, 0))
-        case (.option(let i), .down):
-            page.focus = .option(min(i + 1, last))
-        case (.option(let i), .confirm):
-            switch PageOption(rawValue: i) {
-            case .favorite: return .toggleFavorite(id)
-            case .files: return .revealFiles(id)
-            case .uninstall: return .uninstall(id)
-            case nil: return nil
+        case (.option(let option), .confirm):
+            return switch option {
+            case .favorite: .toggleFavorite(id)
+            case .files: .revealFiles(id)
+            case .uninstall: .uninstall(id)
             }
         default:
-            break
+            page.handle(action)
+            self.page = page
+            return nil
         }
-        self.page = page
-        return nil
     }
 
     private mutating func handleDialog(_ action: ConsoleAction) -> ConsoleCommand? {
@@ -310,6 +319,123 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case (.playAnyway, .antiCheat(let id)), (.playAnyway, .foreignSteam(let id)): .forcePlay(id)
         case (.restartSteam, .foreignSteam(let id)): .restartSteamAndPlay(id)
         default: nil
+        }
+    }
+}
+
+// MARK: - Game page
+
+/// The page has two zones: the left column of the current tab, and "Jugar" on the right.
+extension OpenPage {
+    var tabs: [PageTab] {
+        unlocked == nil ? [.play, .manage] : PageTab.allCases
+    }
+
+    /// How many achievements the applied filter shows.
+    var achievementCount: Int {
+        unlocked.map { filter.count(in: $0) } ?? 0
+    }
+
+    func canFocus(_ target: PageFocus) -> Bool {
+        switch (target, tab) {
+        case (.playButton, _), (.filter, .achievements), (.option, .manage): true
+        case (.achievement(let i), .achievements): (0..<achievementCount).contains(i)
+        default: false
+        }
+    }
+
+    /// Moves the focus, remembering the left one when it leaves for "Jugar".
+    mutating func move(to target: PageFocus) {
+        if target == .playButton, focus != .playButton { lastLeft = focus }
+        focus = target
+    }
+
+    /// Focus stays on "Jugar"; from the left it goes to the new tab's first control, or "Jugar".
+    mutating func select(_ newTab: PageTab) {
+        guard newTab != tab, tabs.contains(newTab) else { return }
+        tab = newTab
+        if focus != .playButton { move(to: firstLeft ?? .playButton) }
+    }
+
+    mutating func setAchievements(_ flags: [Bool]?) {
+        unlocked = flags?.isEmpty == false ? flags : nil
+        if unlocked == nil, tab == .achievements { select(.play) }
+        focus = clamped(focus)
+        lastLeft = lastLeft.map(clamped)
+    }
+
+    mutating func handle(_ action: ConsoleAction) {
+        switch action {
+        case .previousSection: selectTab(by: -1)
+        case .nextSection: selectTab(by: 1)
+        case .confirm:
+            guard case .filter(let applied) = focus else { return }
+            filter = applied
+            if achievementCount > 0 { focus = .achievement(0) }
+        default:
+            if let target = destination(for: action) { move(to: target) }
+        }
+    }
+
+    private var firstLeft: PageFocus? {
+        switch tab {
+        case .play: nil
+        case .achievements: .filter(filter)
+        case .manage: .option(.favorite)
+        }
+    }
+
+    private mutating func selectTab(by delta: Int) {
+        guard let i = tabs.firstIndex(of: tab), tabs.indices.contains(i + delta) else { return }
+        select(tabs[i + delta])
+    }
+
+    /// An achievement index past the filtered list moves to its last one, or to the filter if it's empty.
+    private func clamped(_ target: PageFocus) -> PageFocus {
+        guard case .achievement(let i) = target else { return target }
+        let count = achievementCount
+        return count == 0 ? .filter(filter) : .achievement(min(i, count - 1))
+    }
+
+    /// Achievements sit in two columns: row `i / 2`, column `i % 2`, below the row of filters.
+    private func destination(for action: ConsoleAction) -> PageFocus? {
+        let count = achievementCount
+        switch (focus, action) {
+        case (.playButton, .left):
+            if let lastLeft, canFocus(lastLeft) { return lastLeft }
+            return firstLeft
+        case (.filter(let f), .left):
+            return AchievementFilter(rawValue: f.rawValue - 1).map(PageFocus.filter)
+        case (.filter(let f), .right):
+            return AchievementFilter(rawValue: f.rawValue + 1).map(PageFocus.filter) ?? .playButton
+        case (.filter, .down):
+            return count > 0 ? .achievement(0) : nil
+        case (.achievement(let i), .left):
+            return i % 2 == 1 ? .achievement(i - 1) : nil
+        case (.achievement(let i), .right):
+            return i % 2 == 0 && i + 1 < count ? .achievement(i + 1) : .playButton
+        case (.achievement(let i), .up):
+            return i < 2 ? .filter(filter) : .achievement(i - 2)
+        case (.achievement(let i), .down):
+            return i + 2 < count ? .achievement(i + 2) : nil
+        case (.option(let o), .up):
+            return PageOption(rawValue: o.rawValue - 1).map(PageFocus.option)
+        case (.option(let o), .down):
+            return PageOption(rawValue: o.rawValue + 1).map(PageFocus.option)
+        case (.option, .right):
+            return .playButton
+        default:
+            return nil
+        }
+    }
+}
+
+private extension AchievementFilter {
+    func count(in unlocked: [Bool]) -> Int {
+        switch self {
+        case .all: unlocked.count
+        case .unlocked: unlocked.count { $0 }
+        case .locked: unlocked.count { !$0 }
         }
     }
 }

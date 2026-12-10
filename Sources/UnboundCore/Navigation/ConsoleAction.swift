@@ -15,18 +15,35 @@ public enum PageOption: Int, CaseIterable, Sendable {
     case favorite, files, uninstall
 }
 
+public enum PageTab: Int, CaseIterable, Sendable {
+    case play, achievements, manage
+}
+
+/// The focused control on the game page: "Jugar" on the right, or something in the left column.
 public enum PageFocus: Sendable, Equatable {
-    case play
-    case option(Int)
+    case playButton
+    case filter(AchievementFilter)
+    /// An index in the list as filtered by `OpenPage.filter`.
+    case achievement(Int)
+    case option(PageOption)
 }
 
 public struct OpenPage: Sendable, Equatable {
     public var itemID: String
+    public var tab: PageTab
     public var focus: PageFocus
+    /// The achievement filter applied; it stays while the page is open.
+    public var filter: AchievementFilter
+    /// Where ← from "Jugar" goes back to.
+    public internal(set) var lastLeft: PageFocus?
+    /// Which achievements are unlocked, in display order; nil when the game shows none.
+    public internal(set) var unlocked: [Bool]?
 
-    public init(itemID: String, focus: PageFocus) {
+    public init(itemID: String, tab: PageTab = .play, focus: PageFocus = .playButton, filter: AchievementFilter = .all) {
         self.itemID = itemID
+        self.tab = tab
         self.focus = focus
+        self.filter = filter
     }
 }
 
