@@ -7,7 +7,7 @@ import Testing
 
     static func obj(_ entries: Entries) -> BinaryKVValue { .object(BinaryKVObject(entries: entries)) }
 
-    static func bit(_ api: String, hidden: BinaryKVValue? = nil, names: [String: String] = ["english": "N-\("")"], desc: [String: String] = ["english": "D"]) -> BinaryKVValue {
+    static func bit(_ api: String, hidden: BinaryKVValue? = nil, names: [String: String] = ["english": "N"], desc: [String: String] = ["english": "D"]) -> BinaryKVValue {
         var display: Entries = [
             ("name", obj(names.sorted { $0.key < $1.key }.map { ($0.key, .string($0.value)) })),
             ("desc", obj(desc.sorted { $0.key < $1.key }.map { ($0.key, .string($0.value)) })),
