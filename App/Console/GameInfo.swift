@@ -1,36 +1,7 @@
 import SwiftUI
 import UnboundCore
 
-/// Bottom left of Home: the logo, the three figures and the anti-cheat warning.
-struct GameInfo: View {
-    let item: LibraryItem
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ArtworkImage(kind: .logo, item: item, contentMode: .fit) {
-                Text(item.name)
-                    .font(.system(size: 46, weight: .heavy))
-                    .tracking(-0.92)
-                    .foregroundStyle(Color.consoleInk)
-                    .lineLimit(2)
-                    .shadow(color: .black.opacity(0.6), radius: 12, y: 4)
-                    .frame(width: 560, alignment: .bottomLeading)
-            }
-            .frame(maxWidth: 330, maxHeight: 150, alignment: .bottomLeading)
-            .shadow(color: .black.opacity(0.65), radius: 11, y: 6)
-            .padding(.bottom, 22)
-
-            GameStats(item: item)
-
-            if item.hasAntiCheat {
-                AntiCheatWarning()
-                    .padding(.top, 14)
-            }
-        }
-        .frame(width: 560, alignment: .leading)
-    }
-}
-
+/// The anti-cheat line, shown on the game page.
 struct AntiCheatWarning: View {
     var body: some View {
         Label {

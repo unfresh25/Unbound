@@ -33,7 +33,7 @@ struct ConsoleRootView: View {
         .animation(.easeOut(duration: 0.2), value: model.notice)
         .overlay(alignment: .bottomTrailing) {
             HintBar()
-                .padding(.trailing, 26)
+                .padding(.trailing, 34)
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)

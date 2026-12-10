@@ -144,7 +144,7 @@ extension Color {
         return Color(red: Double(resolved.red * keep), green: Double(resolved.green * keep), blue: Double(resolved.blue * keep))
     }
 
-    /// #2A3442 → #0F1218, used when a game has no art at all and behind the Steam card.
+    /// #2A3442 → #0F1218, used when a game has no art at all and behind the Steam install screen.
     static var neutralArtGradient: some View {
         RadialGradient(
             stops: [

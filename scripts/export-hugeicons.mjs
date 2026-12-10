@@ -11,7 +11,6 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const ICONS = {
-  "icon-store": "ShoppingBag01Icon",
   "icon-star": "StarIcon",
   "icon-folder": "Folder01Icon",
   "icon-delete": "Delete02Icon",

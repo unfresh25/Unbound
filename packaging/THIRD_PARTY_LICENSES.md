@@ -76,3 +76,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+### Steam logo
+
+`App/Assets.xcassets/store-steam` is the Steam icon from Simple Icons (`simple-icons@13.21.0/icons/steam.svg`). https://simpleicons.org
+
+- Steam logo — Simple Icons (CC0 1.0); trademark of Valve Corporation, used only to identify the game's store.

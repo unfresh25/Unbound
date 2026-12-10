@@ -12,6 +12,8 @@ typealias LibraryItem = UnboundCore::LibraryItem
 final class ConsoleModel {
     private(set) var items: [LibraryItem] = []
     private(set) var navigator = ConsoleNavigator()
+    /// False until the first look for Steam and its games ends, so Home doesn't say "no games" while it looks.
+    private(set) var libraryLoaded = false
     private(set) var steam: SteamWindowsInstall?
     private(set) var installStep: SteamInstallStep?
     private(set) var installFailed = false
@@ -145,6 +147,7 @@ final class ConsoleModel {
     }
 
     private func updateNavigator() {
+        libraryLoaded = true
         navigator.update(
             tabs: Library.homeTabs(items, genres: storeInfo.mapValues(\.genres)),
             library: Library.grid(items).map(\.id),
