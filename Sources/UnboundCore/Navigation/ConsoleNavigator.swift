@@ -74,6 +74,12 @@ public struct ConsoleNavigator: Sendable, Equatable {
         page = nil
     }
 
+    /// A click on a tab. Like LB/RB, it does nothing while a page or dialog is open.
+    public mutating func select(_ newSection: ConsoleSection) {
+        guard page == nil, dialog == nil else { return }
+        section = newSection
+    }
+
     public mutating func present(_ kind: DialogKind) {
         dialog = Dialog(kind: kind, options: Self.options(for: kind))
     }

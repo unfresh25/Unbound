@@ -1,0 +1,53 @@
+import SwiftUI
+import UnboundCore
+
+/// The buttons that do something right now, with the connected controller's glyphs
+/// (or keys when there's no controller).
+struct HintBar: View {
+    @Environment(ConsoleModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 20) {
+            ForEach(Array(hints(for: model.navigator).enumerated()), id: \.offset) { _, hint in
+                HStack(spacing: 7) {
+                    ButtonGlyphView(glyph: model.input.glyph(for: hint.action))
+                        .foregroundStyle(.white)
+                    Text(hint.label)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+            }
+        }
+        .frame(height: 44)
+    }
+
+    private struct Hint {
+        let action: ConsoleAction
+        let label: LocalizedStringKey
+    }
+
+    private func hints(for nav: ConsoleNavigator) -> [Hint] {
+        if let dialog = nav.dialog {
+            if case .opening = dialog.kind { return [Hint(action: .back, label: "Atrás")] }
+            return [Hint(action: .back, label: "Cerrar"), Hint(action: .confirm, label: "Elegir")]
+        }
+        if let page = nav.page {
+            let confirm: LocalizedStringKey = page.focus == .play ? "Jugar" : "Elegir"
+            return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: confirm)]
+        }
+        let steamCard = Hint(action: .confirm, label: nav.steamInstalled ? "Abrir Steam" : "Instalar Steam")
+        let gameHints = [Hint(action: .options, label: "Página del juego"), Hint(action: .confirm, label: "Jugar")]
+        switch nav.section {
+        case .home:
+            switch nav.homeFocus {
+            case .rail: return nav.focusedItemID == nil ? [steamCard] : gameHints
+            case .play: return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: "Jugar")]
+            case .more: return [Hint(action: .back, label: "Atrás"), Hint(action: .confirm, label: "Página del juego")]
+            }
+        case .games:
+            return nav.focusedItemID == nil ? [] : gameHints
+        case .add:
+            return [steamCard]
+        }
+    }
+}

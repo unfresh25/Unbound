@@ -144,6 +144,19 @@ import Testing
         #expect(nav.section == .games)
     }
 
+    @Test func selectJumpsToSectionButNotOverPageOrDialog() {
+        var nav = navigator()
+        nav.select(.add)
+        #expect(nav.section == .add)
+        nav.select(.home)
+        press(&nav, .options)
+        nav.select(.games)
+        #expect(nav.section == .home)
+        press(&nav, .back, .menu)
+        nav.select(.games)
+        #expect(nav.section == .home)
+    }
+
     @Test func sectionsIgnoredWhilePageOrDialogOpen() {
         var nav = navigator()
         press(&nav, .options, .nextSection)
