@@ -6,7 +6,7 @@ name: Build Wine (CrossOver sources)
 
 on:
   push:
-    branches: [fase-1]
+    branches: [main]
     paths: [".github/workflows/build-wine.yml", "patches/wine/**", "packaging/**"]
   workflow_dispatch:
     inputs:
