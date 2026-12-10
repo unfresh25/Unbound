@@ -20,7 +20,11 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
-        .testTarget(name: "UnboundCoreTests", dependencies: ["UnboundCore"]),
+        .testTarget(
+            name: "UnboundCoreTests",
+            dependencies: ["UnboundCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -1,0 +1,33 @@
+{
+  "5037200": {
+    "success": true,
+    "data": {
+      "genres": [
+        {
+          "id": "1",
+          "description": "Acción"
+        },
+        {
+          "id": "4",
+          "description": "Casual"
+        },
+        {
+          "id": "23",
+          "description": "Indie"
+        },
+        {
+          "id": "18",
+          "description": "Deportes"
+        }
+      ],
+      "movies": [
+        {
+          "id": 257488969,
+          "name": "Final Gameplay Showcase Trailer",
+          "hls_h264": "https://video.akamai.steamstatic.com/store_trailers/5037200/1155622392/91d52fb30eed058bfe9c1ca1c054834f1b4effe1/1793633336/hls_264_master.m3u8?t=1793633618",
+          "highlight": true
+        }
+      ]
+    }
+  }
+}
