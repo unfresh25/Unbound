@@ -1,0 +1,40 @@
+import Foundation
+
+/// Windows Steam installed inside one of Unbound's bottles.
+public struct SteamWindowsInstall: Sendable, Equatable {
+    public static let relativeRoot = "drive_c/Program Files (x86)/Steam"
+
+    public let bottle: Bottle
+    public let prefix: URL
+
+    public init(bottle: Bottle, prefix: URL) {
+        self.bottle = bottle
+        self.prefix = prefix
+    }
+
+    public var root: URL { prefix.appending(path: Self.relativeRoot) }
+    public var steamExe: URL { root.appending(path: "steam.exe") }
+
+    /// Maps `C:\…` or `D:\…` to the Mac path behind the bottle's `dosdevices` link for that drive.
+    public func hostURL(windowsPath: String) -> URL? {
+        let chars = Array(windowsPath)
+        guard chars.count >= 2, chars[1] == ":", chars[0].isLetter else { return nil }
+        let dosdevices = prefix.appending(path: "dosdevices")
+        let link = dosdevices.appending(path: "\(chars[0].lowercased()):")
+        guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path) else { return nil }
+        var base = destination.hasPrefix("/")
+            ? URL(filePath: destination, directoryHint: .isDirectory)
+            : dosdevices.appending(path: destination).standardizedFileURL
+        let rest = String(chars.dropFirst(2)).split(whereSeparator: { $0 == "\\" || $0 == "/" })
+        for part in rest { base.append(path: String(part)) }
+        return base
+    }
+
+    /// The most recently created bottle that contains `steam.exe`.
+    public static func locate(in bottles: [Bottle], paths: AppPaths) -> SteamWindowsInstall? {
+        bottles
+            .map { SteamWindowsInstall(bottle: $0, prefix: paths.bottle($0.id)) }
+            .filter { FileManager.default.fileExists(atPath: $0.steamExe.path) }
+            .max { $0.bottle.createdAt < $1.bottle.createdAt }
+    }
+}

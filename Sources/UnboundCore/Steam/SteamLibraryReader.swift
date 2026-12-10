@@ -1,0 +1,147 @@
+import Foundation
+
+/// A game from a Windows Steam `appmanifest_<appid>.acf`.
+public struct SteamApp: Sendable, Equatable {
+    public var appID: Int
+    public var name: String
+    public var installDirName: String
+    public var installDir: URL
+    public var sizeOnDisk: Int64
+    public var lastPlayed: Date?
+    public var ownerSteamID64: UInt64?
+    public var stateFlags: Int
+    public var hasAntiCheat: Bool
+}
+
+/// Reads what Windows Steam has installed. Broken or half-written files are skipped, never fatal.
+public struct SteamLibraryReader: Sendable {
+    /// Steam's `EAppState` bits that mean files are being fetched or written right now.
+    static let busyFlags = 256 | 1024 | 524_288 | 1_048_576 | 2_097_152 | 4_194_304
+    static let fullyInstalled = 4
+    static let steamID64Base: UInt64 = 76_561_197_960_265_728
+
+    static let toolAppIDs: Set<Int> = [228980, 1070560, 1391110, 1628350, 1493710, 1826330, 2180100, 250820]
+    static let toolNameParts = ["proton", "steam linux runtime", "steamworks", "redistributable"]
+
+    static let antiCheatFolders: Set<String> = ["easyanticheat", "easyanticheat_eos", "battleye"]
+    static let antiCheatFiles: Set<String> = ["easyanticheat_setup.exe", "easyanticheat_eos_setup.exe"]
+
+    public let install: SteamWindowsInstall
+
+    public init(install: SteamWindowsInstall) {
+        self.install = install
+    }
+
+    public func libraryFolders() -> [URL] {
+        var folders = [install.root]
+        let file = install.root.appending(path: "steamapps/libraryfolders.vdf")
+        if let text = try? String(contentsOf: file, encoding: .utf8),
+           let root = try? VDF.parse(text).object("libraryfolders") {
+            for entry in root.entries {
+                guard case .object(let folder) = entry.value,
+                      let path = folder.string("path"),
+                      let url = install.hostURL(windowsPath: path) else { continue }
+                if !folders.contains(where: { $0.standardizedFileURL.path == url.standardizedFileURL.path }) {
+                    folders.append(url)
+                }
+            }
+        }
+        return folders
+    }
+
+    public func steamappsFolders() -> [URL] {
+        libraryFolders().map { $0.appending(path: "steamapps") }
+    }
+
+    public func installedGames() -> [SteamApp] {
+        manifests().filter { app in
+            app.stateFlags & Self.fullyInstalled != 0
+                && app.stateFlags & Self.busyFlags == 0
+                && !Self.isTool(app)
+        }
+    }
+
+    public func isDownloading() -> Bool {
+        if manifests().contains(where: { $0.stateFlags & Self.busyFlags != 0 }) { return true }
+        return steamappsFolders().contains { folder in
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "downloading").path)) ?? []
+            return names.contains { !$0.hasPrefix(".") }
+        }
+    }
+
+    public func playtimeMinutes(appID: Int, owner: UInt64?) -> Int? {
+        guard let file = localConfig(owner: owner),
+              let text = try? String(contentsOf: file, encoding: .utf8),
+              let root = try? VDF.parse(text),
+              let app = root.object(at: ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps", String(appID)]),
+              let minutes = app.string("Playtime") else { return nil }
+        return Int(minutes)
+    }
+
+    public func localConfigModified(owner: UInt64?) -> Date? {
+        guard let file = localConfig(owner: owner) else { return nil }
+        return (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+    }
+
+    // MARK: - Private
+
+    private func localConfig(owner: UInt64?) -> URL? {
+        guard let owner, owner > Self.steamID64Base else { return nil }
+        let file = install.root.appending(path: "userdata/\(owner - Self.steamID64Base)/config/localconfig.vdf")
+        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
+
+    private func manifests() -> [SteamApp] {
+        let fm = FileManager.default
+        return steamappsFolders().flatMap { folder -> [SteamApp] in
+            let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+            return names
+                .filter { $0.hasPrefix("appmanifest_") && $0.hasSuffix(".acf") }
+                .compactMap { app(from: folder.appending(path: $0), steamapps: folder) }
+        }
+    }
+
+    private func app(from file: URL, steamapps: URL) -> SteamApp? {
+        guard let text = try? String(contentsOf: file, encoding: .utf8),
+              let state = (try? VDF.parse(text))?.object("AppState"),
+              let appID = state.string("appid").flatMap(Int.init),
+              let name = state.string("name"),
+              let dirName = state.string("installdir"), !dirName.isEmpty else { return nil }
+        let installDir = steamapps.appending(path: "common").appending(path: dirName)
+        return SteamApp(
+            appID: appID,
+            name: name,
+            installDirName: dirName,
+            installDir: installDir,
+            sizeOnDisk: state.string("SizeOnDisk").flatMap { Int64($0) } ?? 0,
+            lastPlayed: state.string("LastPlayed").flatMap { TimeInterval($0) }.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil },
+            ownerSteamID64: state.string("LastOwner").flatMap { UInt64($0) },
+            stateFlags: state.string("StateFlags").flatMap { Int($0) } ?? 0,
+            hasAntiCheat: Self.hasAntiCheat(in: installDir)
+        )
+    }
+
+    static func isTool(_ app: SteamApp) -> Bool {
+        if toolAppIDs.contains(app.appID) { return true }
+        let name = app.name.lowercased()
+        return toolNameParts.contains { name.contains($0) }
+    }
+
+    static func hasAntiCheat(in dir: URL) -> Bool {
+        let fm = FileManager.default
+        func matches(_ name: String) -> Bool {
+            let lower = name.lowercased()
+            return antiCheatFolders.contains(lower) || antiCheatFiles.contains(lower)
+                || (lower.hasPrefix("beservice") && lower.hasSuffix(".exe"))
+        }
+        let top = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
+        if top.contains(where: matches) { return true }
+        for name in top where !name.hasPrefix(".") {
+            var isDir: ObjCBool = false
+            let sub = dir.appending(path: name)
+            guard fm.fileExists(atPath: sub.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            if ((try? fm.contentsOfDirectory(atPath: sub.path)) ?? []).contains(where: matches) { return true }
+        }
+        return false
+    }
+}
