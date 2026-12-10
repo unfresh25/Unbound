@@ -7,12 +7,16 @@ final class FakeProcessRunner: ProcessRunner, @unchecked Sendable {
     private var _specs: [ProcessSpec] = []
     private var results: [ProcessResult]
 
+    /// Called for every `run` before its result is returned, to simulate side effects on disk.
+    var onRun: (@Sendable (ProcessSpec) throws -> Void)?
+
     init(results: [ProcessResult] = []) { self.results = results }
 
     var specs: [ProcessSpec] { lock.withLock { _specs } }
 
     func run(_ spec: ProcessSpec) async throws -> ProcessResult {
-        lock.withLock {
+        try onRun?(spec)
+        return lock.withLock {
             _specs.append(spec)
             return results.isEmpty ? ProcessResult(exitCode: 0, output: "") : results.removeFirst()
         }

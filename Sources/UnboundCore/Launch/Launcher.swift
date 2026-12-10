@@ -30,6 +30,14 @@ public struct Launcher: Sendable {
                            logFile: paths.logs.appending(path: bottle.id).appending(path: logName))
     }
 
+    /// A Wine builtin command such as `reg` or `wineboot`, with the bottle's environment and no log.
+    public func builtinSpec(_ arguments: [String], in bottle: Bottle) -> ProcessSpec {
+        let backend = bottle.backend.resolved(dxvkInstalled: bottle.dxvkInstalled, d3dMetalAvailable: false)
+        let env = WineEnvironment.make(wine: wine, prefix: paths.bottle(bottle.id), backend: backend,
+                                       base: ProcessInfo.processInfo.environment)
+        return ProcessSpec(executable: wine.wine, arguments: arguments, environment: env)
+    }
+
     public func launch(_ exe: URL, arguments: [String], in bottle: Bottle) throws -> any RunningProcess {
         let s = spec(for: exe, arguments: arguments, in: bottle)
         if let log = s.logFile {
