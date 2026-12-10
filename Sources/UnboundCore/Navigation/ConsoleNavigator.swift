@@ -51,9 +51,13 @@ public struct ConsoleNavigator: Sendable, Equatable {
             page = nil
         }
         if var dialog, dialog.kind == .menu {
-            let focused = dialog.options[dialog.focused]
+            // Keep the option, or its Steam counterpart; never slide onto another one (it could be Quit).
+            let focused: DialogOption = switch dialog.options[dialog.focused] {
+            case .openSteam, .installSteam: steamInstalled ? .openSteam : .installSteam
+            case let option: option
+            }
             dialog.options = options(for: .menu)
-            dialog.focused = dialog.options.firstIndex(of: focused) ?? min(dialog.focused, dialog.options.count - 1)
+            dialog.focused = dialog.options.firstIndex(of: focused) ?? 0
             self.dialog = dialog
         }
     }

@@ -193,6 +193,23 @@ import Testing
         #expect(nav.dialog?.options[nav.dialog!.focused] == .quit)
     }
 
+    @Test func openMenuNeverLandsOnQuitWhenSteamGoes() {
+        var nav = navigator()
+        press(&nav, .menu, .down, .down)
+        #expect(nav.dialog?.options[nav.dialog!.focused] == .closeSteam)
+        nav.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: false)
+        #expect(nav.dialog?.options == [.library, .installSteam, .quit])
+        #expect(nav.dialog?.options[nav.dialog!.focused] == .library)
+
+        var opening = navigator()
+        press(&opening, .menu, .down)
+        #expect(opening.dialog?.options[opening.dialog!.focused] == .openSteam)
+        opening.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: false)
+        #expect(opening.dialog?.options[opening.dialog!.focused] == .installSteam)
+        opening.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: true)
+        #expect(opening.dialog?.options[opening.dialog!.focused] == .openSteam)
+    }
+
     @Test func libraryOptionOpensLibraryAndBackReturns() {
         var nav = navigator()
         press(&nav, .right, .right)
