@@ -24,7 +24,7 @@ public actor BottleManager {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var env = WineEnvironment.make(wine: wine, prefix: dir, backend: .wined3d,
                                        base: ProcessInfo.processInfo.environment)
-        env["WINEDLLOVERRIDES"] = WineEnvironment.crashDebuggerOff + ";mscoree,mshtml="  // skip Mono/Gecko prompts
+        env["WINEDLLOVERRIDES"] = WineEnvironment.crashDebuggerOff  // Mono/Gecko install from the runtime's MSIs
         let result: ProcessResult
         do {
             result = try await runner.run(ProcessSpec(executable: wine.wine, arguments: ["wineboot", "--init"], environment: env))

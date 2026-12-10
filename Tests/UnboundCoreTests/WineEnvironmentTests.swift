@@ -26,7 +26,7 @@ import Testing
         #expect(env["DXVK_ASYNC"] == "1")
         #expect(env["WINEESYNC"] == "1")
         #expect(env["PATH"] == "/R/Wine Staging.app/wine/bin:/usr/bin")
-        #expect(env["LANG"] == "es_ES.UTF-8")
+        #expect(env["LANG"] == nil)  // Wine reads the Mac's language itself
     }
 
     @Test func wined3dEnvironment() {
@@ -43,6 +43,14 @@ import Testing
             let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: backend, base: [:])
             #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d")
         }
+    }
+
+    /// Without an ICD manifest the Vulkan loader finds no driver and DXVK gets no adapter.
+    @Test func vulkanLoaderFindsBundledMoltenVK() {
+        let w = WineInstallation(root: URL(filePath: "/R/wine"))
+        let env = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: [:])
+        #expect(env["VK_DRIVER_FILES"] == "/R/wine/share/vulkan/icd.d/MoltenVK_icd.json")
+        #expect(env["VK_ICD_FILENAMES"] == "/R/wine/share/vulkan/icd.d/MoltenVK_icd.json")
     }
 
     @Test func bundledLibrariesComeFirst() {

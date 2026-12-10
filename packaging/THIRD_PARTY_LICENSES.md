@@ -1,0 +1,48 @@
+# Third-party software in Unbound's Wine runtime
+
+This archive is Wine built from CodeWeavers' CrossOver sources, plus libraries it loads at run time. Each component keeps its own license. Unbound's own code (the app) is MIT-licensed and is not part of this archive.
+
+## Wine (CrossOver sources)
+
+- License: GNU LGPL 2.1 or later. See `COPYING.LIB` and `LICENSE` next to this file; authors are in `AUTHORS`.
+- Corresponding source: `crossover-sources-<version>.tar.gz`, attached to the same GitHub release as this archive (also at https://media.codeweavers.com/pub/crossover/source/).
+- Unbound's modifications: the patches in `patches/wine/` of https://github.com/unfresh25/Unbound at the release's tagged commit. The build recipe is `.github/workflows/build-wine.yml` in the same commit.
+
+## Wine Mono and Wine Gecko
+
+`share/wine/mono` and `share/wine/gecko` hold the unmodified installers published by the Wine project (https://dl.winehq.org/wine/wine-mono/, https://dl.winehq.org/wine/wine-gecko/). Wine Mono is MIT-licensed with components under other free licenses; Wine Gecko is MPL 2.0. Sources: https://gitlab.winehq.org/mono/wine-mono and https://gitlab.winehq.org/wine/wine-gecko.
+
+## Libraries in `lib/`
+
+Taken unmodified from Gcenx's macOS Wine 11.23 build (https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.23), which builds them from upstream sources with MacPorts. The upstream projects and licenses:
+
+| Library | License | Source |
+|---|---|---|
+| GnuTLS (`libgnutls`, `libgnutlsxx`) | LGPL 2.1+ | https://www.gnutls.org |
+| Nettle (`libnettle`, `libhogweed`) | LGPL 3+ / GPL 2+ | https://www.lysator.liu.se/~nisse/nettle/ |
+| GMP (`libgmp`, `libgmpxx`) | LGPL 3+ / GPL 2+ | https://gmplib.org |
+| libtasn1 | LGPL 2.1+ | https://www.gnu.org/software/libtasn1/ |
+| libidn2 | LGPL 3+ / GPL 2+ | https://www.gnu.org/software/libidn/ |
+| libunistring | LGPL 3+ / GPL 2+ | https://www.gnu.org/software/libunistring/ |
+| p11-kit (`libp11-kit`, `p11-kit-proxy`) | BSD-3-Clause | https://p11-glue.github.io/p11-glue/p11-kit.html |
+| GNU libiconv (`libiconv`, `libcharset`) | LGPL 2.1+ | https://www.gnu.org/software/libiconv/ |
+| GNU gettext (`libintl`) | LGPL 2.1+ | https://www.gnu.org/software/gettext/ |
+| FreeType | FreeType License / GPL 2 | https://freetype.org |
+| libpng | libpng License | http://www.libpng.org |
+| zlib (`libz`) | zlib License | https://zlib.net |
+| bzip2 (`libbz2`) | bzip2 License | https://sourceware.org/bzip2/ |
+| Brotli | MIT | https://github.com/google/brotli |
+| XZ Utils (`liblzma`) | 0BSD / public domain | https://tukaani.org/xz/ |
+| LZ4 | BSD-2-Clause | https://lz4.org |
+| Zstandard (`libzstd`) | BSD-3-Clause | https://facebook.github.io/zstd/ |
+| libxml2, libxslt, libexslt | MIT | https://gitlab.gnome.org/GNOME/libxml2 |
+| ICU (`libicu*`) | Unicode License | https://icu.unicode.org |
+| libffi | MIT | https://sourceware.org/libffi/ |
+| SDL2 | zlib License | https://libsdl.org |
+| MoltenVK | Apache 2.0 | https://github.com/KhronosGroup/MoltenVK |
+| Vulkan Loader (`libvulkan`) | Apache 2.0 | https://github.com/KhronosGroup/Vulkan-Loader |
+| libpcap | BSD-3-Clause | https://www.tcpdump.org |
+| libinotify-kqueue (`libinotify`) | MIT | https://github.com/libinotify-kqueue/libinotify-kqueue |
+| MacPorts legacy support | MIT / APSL | https://github.com/macports/macports-legacy-support |
+
+To get the exact source a library was built from, use the MacPorts port of the same name at the version shipped in Gcenx's release. If you need a copy of any LGPL source and can't find it, open an issue at https://github.com/unfresh25/Unbound and we'll provide it.
