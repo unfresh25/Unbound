@@ -46,3 +46,33 @@ Taken unmodified from Gcenx's macOS Wine 11.23 build (https://github.com/Gcenx/m
 | MacPorts legacy support | MIT / APSL | https://github.com/macports/macports-legacy-support |
 
 To get the exact source a library was built from, use the MacPorts port of the same name at the version shipped in Gcenx's release. If you need a copy of any LGPL source and can't find it, open an issue at https://github.com/unfresh25/Unbound and we'll provide it.
+
+## In the Unbound app
+
+### Hugeicons (free icons)
+
+The app's icons (`App/Assets.xcassets/icon-*`) come from Hugeicons' free set, `@hugeicons/core-free-icons`, exported with `scripts/export-hugeicons.mjs`. https://hugeicons.com
+
+```
+MIT License
+
+Copyright (c) 2025 Hugeicons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
