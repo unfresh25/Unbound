@@ -1,0 +1,28 @@
+--- a/dlls/kernelbase/process.c
++++ b/dlls/kernelbase/process.c
+@@ -567,6 +567,25 @@
+         }
+     }
+ 
++    /* Unbound: Steam's CEF web helper crashes trying to use a GPU process
++     * under the macOS driver and its windows then never draw.  CrossOver
++     * starts it with these switches (software rendering, GPU in-process);
++     * do the same so the Steam client is usable. */
++    if (wcsstr( tidy_cmdline, L"steamwebhelper.exe" ) && !wcsstr( tidy_cmdline, L"--in-process-gpu" ))
++    {
++        static const WCHAR cef_switches[] = L" --no-sandbox --in-process-gpu --disable-gpu";
++        SIZE_T len = lstrlenW( tidy_cmdline ) + ARRAY_SIZE( cef_switches );
++        WCHAR *new_cmdline = RtlAllocateHeap( GetProcessHeap(), 0, len * sizeof(WCHAR) );
++
++        if (new_cmdline)
++        {
++            lstrcpyW( new_cmdline, tidy_cmdline );
++            lstrcatW( new_cmdline, cef_switches );
++            if (tidy_cmdline != cmd_line) RtlFreeHeap( GetProcessHeap(), 0, tidy_cmdline );
++            tidy_cmdline = new_cmdline;
++        }
++    }
++
+     /* Warn if unsupported features are used */
+ 
+     if (flags & (IDLE_PRIORITY_CLASS | HIGH_PRIORITY_CLASS | REALTIME_PRIORITY_CLASS |

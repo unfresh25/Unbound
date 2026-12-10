@@ -7,7 +7,7 @@ name: Build Wine (CrossOver sources)
 on:
   push:
     branches: [fase-1]
-    paths: [".github/workflows/build-wine.yml"]
+    paths: [".github/workflows/build-wine.yml", "patches/wine/**"]
   workflow_dispatch:
     inputs:
       publish:
@@ -22,7 +22,7 @@ env:
   LIBS_SHA256: "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63"
   MINGW_URL: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-macos-universal.tar.xz"
   MINGW_SHA256: "cbf33e0d169989c45f250c01e22f6db85471def1c53474a9b408419de2f2e4fa"
-  BUILD_REV: "1"
+  BUILD_REV: "2"
 
 jobs:
   build:
@@ -42,6 +42,8 @@ jobs:
           fetch "$LIBS_URL" libs.tar.xz "$LIBS_SHA256"
           fetch "$MINGW_URL" mingw.tar.xz "$MINGW_SHA256"
           tar -xzf cx.tar.gz sources/wine
+          # Unbound's own fixes on top of CrossOver's sources (see patches/wine/).
+          for p in patches/wine/*.patch; do echo "Applying $p"; patch -p1 -d sources/wine < "$p"; done
           mkdir -p deps/mingw deps/libs
           tar -xJf mingw.tar.xz -C deps/mingw --strip-components=1
           tar -xJf libs.tar.xz -C deps/libs
