@@ -64,3 +64,17 @@ Prueba con Just Volleyball real, lanzado con `steam.exe -silent -applaunch 50372
 | ¿Cuándo escribe Steam los datos? | Al cerrar el juego, sin cerrar Steam: el manifiesto (`LastPlayed` = hora de cierre) 1 s después y `localconfig.vdf` (`Playtime` 260 → 270) entre 1 y 4 s después. |
 
 **Decisión:** la señal es la de procesos (`steamapps\common\<installdir>\` y el `WINEPREFIX` del bottle). Es barata y no arranca Wine. Las sesiones propias de Unbound se mantienen como dice el spec, aunque Steam escribe pronto. Al cerrarse el juego, la biblioteca se relee también unos 5 s después para recoger lo que escribe Steam.
+
+## Fase 2: resultado (2026-12-10)
+
+Probado en la app con el bottle real y Just Volleyball:
+
+- **Inicio:** aparece con su portada, su logo, el fondo amarillo legible, 4 h 31 min y 279 MB (unidades binarias, como Steam).
+- **Jugar:** "Abriendo…" sale al instante; Unbound se oculta unos 2 s después de aparecer el juego y vuelve al frente unos 2 s después de cerrarlo, con el juego enfocado y "Última vez: ahora".
+- **Tres hallazgos de la prueba real:**
+  - Wine rellena con ceros el resto del `argv` que reescribe, así que hay cadenas vacías entre la línea de órdenes y el entorno. El lector ya no las toma como final; sin eso, el juego nunca se detectaba.
+  - Con Unbound oculto, App Nap estiraba la comprobación de 5 s hasta unos 25 s. Durante la partida se mantiene una actividad (`beginActivity`) para que no pase.
+  - Desde macOS 14 la activación es cooperativa: `NSApp.activate()` mostraba la ventana sin traerla al frente, y el mando no le llegaba. Se usa `activate(from:)` en nombre de la app que está delante.
+- **Instalar Steam** en una raíz limpia (`UNBOUND_ROOT`): Wine, DXVK, bottle y Steam en unos 100 s; luego se abre el inicio de sesión de Steam.
+- **Salir con ⌘Q** con Steam abierto y sin descargas: Steam y su bottle se cierran y no queda ningún proceso de Wine.
+- **Inglés:** con el idioma en inglés, todos los textos de la consola salen en inglés.
