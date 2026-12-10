@@ -81,6 +81,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     /// Brings focus back to a game, for example after it closes. Home looks in the current tab,
     /// then in "Todos"; if the game is in neither (or not in the Library), nothing changes.
+    /// That game's own page stays open as it was; another game's page closes.
     public mutating func focus(itemID: String) {
         switch screen {
         case .library:
@@ -97,7 +98,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
                 return
             }
         }
-        page = nil
+        if page?.itemID != itemID { page = nil }
     }
 
     // MARK: - Clicks

@@ -328,6 +328,24 @@ import Testing
         #expect(nav.tabIndex == 0 && nav.railIndex == 0)
     }
 
+    /// Played from its own page: the page comes back as it was left.
+    @Test func focusOnOpenPageGameKeepsPage() {
+        var nav = pageNavigator(unlocked: [true, false, true])
+        press(&nav, .nextSection, .left, .right, .confirm)  // Logros, "Conseguidos", its first achievement
+        let before = nav.page
+        #expect(before?.tab == .achievements && before?.filter == .unlocked && before?.focus == .achievement(0))
+        nav.focus(itemID: "a")
+        #expect(nav.page == before)
+        #expect(nav.focusedItemID == "a")
+    }
+
+    @Test func focusOnOtherGameClosesPage() {
+        var nav = pageNavigator(unlocked: [true])
+        nav.focus(itemID: "b")
+        #expect(nav.page == nil)
+        #expect(nav.railIndex == 1 && nav.focusedItemID == "b")
+    }
+
     // MARK: - Clicks
 
     @Test func clicksFocusAndSelectTab() {
