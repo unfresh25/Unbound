@@ -14,6 +14,7 @@ struct ConsoleRootView: View {
         }
         .overlay(alignment: .top) { TopBar() }
         .overlay { page }
+        .overlay { DialogLayer() }
         .overlay(alignment: .bottomTrailing) {
             HintBar()
                 .padding(.trailing, 26)

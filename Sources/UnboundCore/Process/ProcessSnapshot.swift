@@ -17,7 +17,8 @@ public struct ProcessSnapshot: Sendable, Equatable {
     ///
     /// Wine rewrites its `argv` area with the Windows command line, so the leading `argc` can't be
     /// trusted. Instead, every string up to the first `NAME=value` one is an argument, and the rest
-    /// (until an empty string) is the environment.
+    /// (until an empty string) is the environment. Empty strings before the environment are the
+    /// zeroed tail of a rewritten argv, not its end.
     static func parse(procargs buffer: [UInt8]) -> (arguments: [String], environment: [String: String]) {
         var i = MemoryLayout<Int32>.size
         func readString() -> String {
@@ -35,7 +36,10 @@ public struct ProcessSnapshot: Sendable, Equatable {
         var inEnvironment = false
         while i < buffer.count {
             let s = readString()
-            if s.isEmpty { break }
+            if s.isEmpty {
+                if inEnvironment { break }
+                continue
+            }
             if !inEnvironment, isVariable(s) { inEnvironment = true }
             if inEnvironment {
                 guard let eq = s.firstIndex(of: "=") else { continue }

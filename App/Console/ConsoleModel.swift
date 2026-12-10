@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import OSLog
 import UnboundCore
 
 /// SwiftUI also declares a `LibraryItem` (for the Xcode library); in the app it always means ours.
@@ -14,7 +15,7 @@ final class ConsoleModel {
     private(set) var steam: SteamWindowsInstall?
     var installStep: SteamInstallStep?
     var errorText: String?
-    var tracker = PlayTracker()
+    private(set) var tracker = PlayTracker()
 
     let input = InputController()
 
@@ -22,6 +23,12 @@ final class ConsoleModel {
     @ObservationIgnored private let runner = SystemProcessRunner()
     @ObservationIgnored private var wine: WineInstallation?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
+    @ObservationIgnored private var playTask: Task<Void, Never>?
+    /// Keeps App Nap from stretching the checks while Unbound is hidden behind a game.
+    @ObservationIgnored private var playActivity: NSObjectProtocol?
+    @ObservationIgnored private let log = Logger(subsystem: "io.github.unbound", category: "play")
+    /// The game to start once the player agrees to close Steam mid-download.
+    @ObservationIgnored private var pendingRestart: String?
     @ObservationIgnored private lazy var artworkResolver = makeArtworkResolver()
 
     init() {
@@ -99,8 +106,14 @@ final class ConsoleModel {
     // MARK: - Input
 
     func handle(_ action: ConsoleAction) {
-        guard let command = navigator.handle(action) else { return }
+        let command = navigator.handle(action)
+        if navigator.dialog == nil, command != .closeSteam { pendingRestart = nil }
+        guard let command else { return }
         Task { await perform(command) }
+    }
+
+    func focusDialog(_ index: Int) {
+        navigator.focusDialog(index)
     }
 
     func select(_ section: ConsoleSection) {
@@ -126,9 +139,20 @@ final class ConsoleModel {
     func perform(_ command: ConsoleCommand) async {
         do {
             switch command {
-            case .play(let id), .forcePlay(let id):
-                guard let item = item(id) else { return }
-                try await steamController?.play(appID: item.appID)
+            case .play(let id):
+                try await play(id, checkSteam: true)
+            case .forcePlay(let id):
+                try await play(id, checkSteam: false)
+            case .restartSteamAndPlay(let id):
+                if let steam, SteamLibraryReader(install: steam).isDownloading() {
+                    pendingRestart = id
+                    navigator.present(.closeSteamWhileDownloading)
+                    return
+                }
+                try await steamController?.close()
+                try await play(id, checkSteam: false)
+            case .dismissOpening:
+                tracker.dismissPanel()
             case .toggleFavorite(let id):
                 let store = LibraryStateStore(paths: paths)
                 var state = store.load()
@@ -145,15 +169,97 @@ final class ConsoleModel {
                 try await steamController?.open()
             case .closeSteam:
                 try await steamController?.close()
+                if let id = pendingRestart {
+                    pendingRestart = nil
+                    try await play(id, checkSteam: false)
+                }
             case .quit:
                 NSApp.terminate(nil)
-            case .installSteam, .restartSteamAndPlay, .dismissOpening:
-                // Installing Steam, stepping aside while a game runs and the Opening panel
-                // arrive with the play flow and the Steam installer.
+            case .installSteam:
+                // The Steam installer arrives with the menu and quit flow.
                 break
             }
         } catch {
             errorText = error.localizedDescription
+        }
+    }
+
+    // MARK: - Playing
+
+    /// Shows "Opening…" before the first `await`, so a second press already lands on the panel,
+    /// then asks Steam to start the game and watches for it.
+    private func play(_ id: String, checkSteam: Bool) async throws {
+        guard let item = item(id), let steam, let controller = steamController else { return }
+        if checkSteam, PlayWatch.steamEnvironment(prefix: steam.prefix) == .foreign {
+            navigator.present(.foreignSteam(itemID: id))
+            return
+        }
+        tracker.start(itemID: id, at: .now)
+        navigator.present(.opening(itemID: id))
+        watchPlay(item, prefix: steam.prefix)
+        try await controller.play(appID: item.appID)
+    }
+
+    /// One task for the whole play: every 2 s while opening, every 5 s while playing.
+    private func watchPlay(_ item: LibraryItem, prefix: URL) {
+        playTask?.cancel()
+        let dirName = item.installDir.lastPathComponent
+        if playActivity == nil {
+            playActivity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching a game Unbound started")
+        }
+        playTask = Task {
+            defer {
+                if let activity = playActivity {
+                    ProcessInfo.processInfo.endActivity(activity)
+                    playActivity = nil
+                }
+            }
+            while !Task.isCancelled {
+                let interval: Duration
+                switch tracker.phase {
+                case .opening: interval = .seconds(2)
+                case .playing: interval = .seconds(5)
+                case .idle, .failed: return
+                }
+                try? await Task.sleep(for: interval)
+                let running = await PlayWatch.isRunning(installDirName: dirName, prefix: prefix)
+                if let event = tracker.observe(gameRunning: running, at: .now) {
+                    react(to: event)
+                }
+            }
+        }
+    }
+
+    private func react(to event: PlayEvent) {
+        log.notice("play event: \(String(describing: event), privacy: .public)")
+        switch event {
+        case .started:
+            navigator.dismissDialog()
+            NSApp.hide(nil)
+        case .ended(let session):
+            let store = LibraryStateStore(paths: paths)
+            var state = store.load()
+            state.record(session)
+            try? store.save(state)
+            reloadLibrary()
+            navigator.focus(itemID: session.itemID)
+            NSApp.unhide(nil)
+            // Activation is cooperative since macOS 14: ask on behalf of whatever is in front now
+            // (the game just quit), so Unbound gets the controller again without a click.
+            if let front = NSWorkspace.shared.frontmostApplication, front != .current {
+                NSRunningApplication.current.activate(from: front, options: [.activateAllWindows])
+            } else {
+                NSApp.activate()
+            }
+            log.notice("back: hidden=\(NSApp.isHidden, privacy: .public) active=\(NSApp.isActive, privacy: .public)")
+            // Steam writes its playtime and manifest a few seconds after the game exits.
+            Task {
+                try? await Task.sleep(for: .seconds(5))
+                reloadLibrary()
+            }
+        case .timedOut(let id):
+            navigator.present(.openFailed(itemID: id))
         }
     }
 

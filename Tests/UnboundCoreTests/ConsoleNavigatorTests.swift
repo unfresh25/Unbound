@@ -200,6 +200,18 @@ import Testing
         #expect(nav.focusedItemID == "c")
     }
 
+    @Test func clickFocusesDialogOption() {
+        var nav = navigator()
+        nav.focusDialog(1)
+        #expect(nav.dialog == nil)
+        press(&nav, .menu)
+        nav.focusDialog(2)
+        #expect(nav.dialog?.focused == 2)
+        nav.focusDialog(3)
+        #expect(nav.dialog?.focused == 2)
+        #expect(press(&nav, .confirm) == .quit)
+    }
+
     @Test func sectionsIgnoredWhilePageOrDialogOpen() {
         var nav = navigator()
         press(&nav, .options, .nextSection)

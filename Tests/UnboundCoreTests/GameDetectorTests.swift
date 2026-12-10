@@ -71,6 +71,19 @@ import Testing
         #expect(parsed.environment == ["HOME": "/Users/u", "WINEPREFIX": "/p", "WINEMSYNC": "1"])
     }
 
+    @Test func parsesWinePaddedArgvBeforeEnvironment() {
+        // Seen with Just Volleyball: Wine writes the shorter Windows command line over the old argv
+        // and leaves the rest zeroed, so empty strings sit between it and the environment.
+        var buffer: [UInt8] = withUnsafeBytes(of: Int32(1)) { Array($0) }
+        for s in ["/path/to/wine", "", #"C:\Steam\steamapps\common\just volleyball\volleyball.exe "#, "", "", "",
+                  "WINEPREFIX=/p", "WINEMSYNC=1", ""] {
+            buffer += Array(s.utf8) + [0]
+        }
+        let parsed = ProcessSnapshot.parse(procargs: buffer)
+        #expect(parsed.arguments == [#"C:\Steam\steamapps\common\just volleyball\volleyball.exe "#])
+        #expect(parsed.environment == ["WINEPREFIX": "/p", "WINEMSYNC": "1"])
+    }
+
     @Test func parsesOrdinaryProcArgs() {
         var buffer: [UInt8] = withUnsafeBytes(of: Int32(2)) { Array($0) }
         for s in ["/bin/tool", "", "tool", "--name=x", "PATH=/usr/bin", ""] {

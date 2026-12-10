@@ -98,6 +98,13 @@ public struct ConsoleNavigator: Sendable, Equatable {
         self.page = page
     }
 
+    /// A click on one of the open dialog's options.
+    public mutating func focusDialog(_ index: Int) {
+        guard var dialog, dialog.options.indices.contains(index) else { return }
+        dialog.focused = index
+        self.dialog = dialog
+    }
+
     /// A click on a cover in the Games grid.
     public mutating func focusGrid(_ index: Int) {
         guard page == nil, dialog == nil, section == .games, grid.indices.contains(index) else { return }
