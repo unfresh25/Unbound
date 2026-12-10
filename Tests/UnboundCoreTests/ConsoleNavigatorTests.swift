@@ -2,9 +2,19 @@ import Testing
 @testable import UnboundCore
 
 @Suite struct ConsoleNavigatorTests {
-    func navigator(antiCheat: Set<String> = [], steamInstalled: Bool = true, grid: [String] = ["a", "b", "c"]) -> ConsoleNavigator {
+    static let action = Genre(id: "1", name: "Action")
+    static let indie = Genre(id: "23", name: "Indie")
+    static let tabs = [
+        HomeTab(genre: nil, games: ["a", "b", "c"]),
+        HomeTab(genre: action, games: ["b", "c"]),
+        HomeTab(genre: indie, games: ["a", "c"]),
+    ]
+
+    func navigator(antiCheat: Set<String> = [], steamInstalled: Bool = true,
+                   tabs: [HomeTab] = tabs, library: [String] = ["a", "b", "c"]) -> ConsoleNavigator {
         var nav = ConsoleNavigator()
-        nav.update(rail: [.game("a"), .game("b"), .game("c"), .steam], grid: grid, antiCheat: antiCheat, steamInstalled: steamInstalled)
+        nav.update(tabs: tabs, library: library, antiCheat: antiCheat, steamInstalled: steamInstalled)
+        nav.setLibraryColumns(3)
         return nav
     }
 
@@ -15,25 +25,121 @@ import Testing
         return last
     }
 
-    @Test func startsOnFirstGame() {
+    /// "+" then the menu's first option, Biblioteca.
+    func openLibrary(_ nav: inout ConsoleNavigator) {
+        press(&nav, .menu)
+        #expect(nav.dialog?.options.first == .library)
+        #expect(nav.handle(.confirm) == nil)
+    }
+
+    // MARK: - Home
+
+    @Test func startsOnFirstGameOfAll() {
         let nav = navigator()
-        #expect(nav.section == .home)
-        #expect(nav.homeFocus == .rail(0))
+        #expect(nav.screen == .home)
+        #expect(nav.tabIndex == 0)
+        #expect(nav.railIndex == 0)
+        #expect(nav.homeGames == ["a", "b", "c"])
         #expect(nav.focusedItemID == "a")
     }
 
     @Test func railMovesAndClamps() {
         var nav = navigator()
-        press(&nav, .right, .right, .right, .right, .right)
-        #expect(nav.homeFocus == .rail(3))
-        #expect(nav.focusedItemID == nil)
-        press(&nav, .left, .left, .left, .left, .left)
-        #expect(nav.homeFocus == .rail(0))
+        press(&nav, .right, .right, .right, .right)
+        #expect(nav.railIndex == 2)
+        #expect(nav.focusedItemID == "c")
+        press(&nav, .left, .left, .left, .left)
+        #expect(nav.railIndex == 0)
+        press(&nav, .up, .down)
+        #expect(nav.railIndex == 0 && nav.focusedItemID == "a")
     }
 
-    @Test func confirmOnGamePlays() {
+    @Test func lbRbChangeTabToFirstGameWithoutWrapping() {
+        var nav = navigator()
+        press(&nav, .right, .previousSection)
+        #expect(nav.tabIndex == 0)
+        #expect(nav.railIndex == 1)
+        press(&nav, .nextSection)
+        #expect(nav.tabIndex == 1)
+        #expect(nav.railIndex == 0)
+        #expect(nav.homeGames == ["b", "c"])
+        #expect(nav.focusedItemID == "b")
+        press(&nav, .nextSection, .right, .nextSection)
+        #expect(nav.tabIndex == 2)
+        #expect(nav.railIndex == 1)
+        #expect(nav.focusedItemID == "c")
+        press(&nav, .previousSection)
+        #expect(nav.tabIndex == 1 && nav.railIndex == 0)
+    }
+
+    @Test func genresArrivingKeepFocusAndTab() {
+        var nav = navigator(tabs: [HomeTab(genre: nil, games: ["a", "b", "c"])])
+        press(&nav, .right)
+        nav.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: true)
+        #expect(nav.tabIndex == 0)
+        #expect(nav.focusedItemID == "b")
+
+        press(&nav, .nextSection, .right)
+        #expect(nav.focusedItemID == "c")
+        nav.update(tabs: [HomeTab(genre: nil, games: ["a", "b", "c", "z"]),
+                          HomeTab(genre: Self.indie, games: ["a", "c", "z"]),
+                          HomeTab(genre: Self.action, games: ["z", "b", "c"])],
+                   library: ["a", "b", "c", "z"], antiCheat: [], steamInstalled: true)
+        #expect(nav.tabIndex == 2)
+        #expect(nav.tabs[nav.tabIndex].genre == Self.action)
+        #expect(nav.railIndex == 2)
+        #expect(nav.focusedItemID == "c")
+    }
+
+    @Test func vanishedTabFallsBackToAllWithSameGame() {
+        var nav = navigator()
+        press(&nav, .nextSection, .right)
+        #expect(nav.focusedItemID == "c")
+        nav.update(tabs: [Self.tabs[0], Self.tabs[2]], library: ["a", "b", "c"], antiCheat: [], steamInstalled: true)
+        #expect(nav.tabIndex == 0)
+        #expect(nav.railIndex == 2)
+        #expect(nav.focusedItemID == "c")
+    }
+
+    @Test func updateClampsWhenFocusedGameVanishes() {
+        var nav = navigator()
+        press(&nav, .right)
+        nav.update(tabs: [HomeTab(genre: nil, games: ["a", "c"])], library: ["a", "c"], antiCheat: [], steamInstalled: true)
+        #expect(nav.railIndex == 1)  // clamped in place, not back to the start
+        #expect(nav.focusedItemID == "c")
+        press(&nav, .options)
+        #expect(nav.page?.itemID == "c")
+        nav.update(tabs: [HomeTab(genre: nil, games: ["a"])], library: ["a"], antiCheat: [], steamInstalled: true)
+        #expect(nav.railIndex == 0)
+        #expect(nav.page == nil)
+    }
+
+    @Test func confirmPlaysAndOptionsOpensPage() {
         var nav = navigator()
         #expect(nav.handle(.confirm) == .play("a"))
+        press(&nav, .options)
+        #expect(nav.page == OpenPage(itemID: "a", focus: .play))
+        press(&nav, .back)
+        #expect(nav.page == nil)
+        press(&nav, .right)
+        #expect(nav.handle(.back) == nil)
+        #expect(nav.screen == .home)
+        #expect(nav.railIndex == 1)
+    }
+
+    @Test func emptyHomeWithoutSteamInstalls() {
+        var fresh = ConsoleNavigator()
+        press(&fresh, .left, .right, .nextSection, .options)
+        #expect(fresh.focusedItemID == nil)
+        #expect(fresh.page == nil)
+
+        var nav = navigator(steamInstalled: false, tabs: [HomeTab(genre: nil, games: [])], library: [])
+        #expect(nav.focusedItemID == nil)
+        #expect(nav.handle(.confirm) == .installSteam)
+        nav.update(tabs: [HomeTab(genre: nil, games: [])], library: [], antiCheat: [], steamInstalled: true)
+        #expect(nav.handle(.confirm) == nil)
+        press(&nav, .right, .options)
+        #expect(nav.page == nil)
     }
 
     @Test func confirmOnAntiCheatGameAsksFirst() {
@@ -52,61 +158,196 @@ import Testing
         #expect(nav.dialog == nil)
     }
 
-    @Test func confirmOnSteamCard() {
+    @Test func tabsIgnoredWhilePageOrDialogOpen() {
         var nav = navigator()
-        press(&nav, .right, .right, .right)
-        #expect(nav.handle(.confirm) == .openSteam)
-        var missing = navigator(steamInstalled: false)
-        missing.update(rail: [.steam], grid: [], antiCheat: [], steamInstalled: false)
-        #expect(missing.handle(.confirm) == .installSteam)
+        press(&nav, .options, .nextSection)
+        #expect(nav.tabIndex == 0)
+        press(&nav, .back, .menu, .nextSection)
+        #expect(nav.tabIndex == 0)
     }
 
-    @Test func downGoesToButtonsUpReturns() {
+    // MARK: - Menu and library
+
+    @Test func menuHasLibrary() {
         var nav = navigator()
-        press(&nav, .down)
-        #expect(nav.homeFocus == .play)
-        #expect(nav.focusedItemID == "a")
-        press(&nav, .right)
-        #expect(nav.homeFocus == .more)
-        press(&nav, .up)
-        #expect(nav.homeFocus == .rail(0))
+        press(&nav, .menu)
+        #expect(nav.dialog?.kind == .menu)
+        #expect(nav.dialog?.options == [.library, .openSteam, .closeSteam, .quit])
+        #expect(press(&nav, .down, .confirm) == .openSteam)
+        #expect(press(&nav, .menu, .down, .down, .confirm) == .closeSteam)
+        #expect(press(&nav, .menu, .down, .down, .down, .confirm) == .quit)
+
+        var missing = navigator(steamInstalled: false, tabs: [HomeTab(genre: nil, games: [])], library: [])
+        press(&missing, .menu)
+        #expect(missing.dialog?.options == [.library, .installSteam, .quit])
+        #expect(press(&missing, .down, .confirm) == .installSteam)
+        #expect(missing.dialog == nil)
     }
 
-    @Test func buttonsRememberWhichGame() {
-        var nav = navigator()
-        press(&nav, .right, .down)
-        #expect(nav.handle(.confirm) == .play("b"))
-        press(&nav, .up)
-        #expect(nav.homeFocus == .rail(1))
+    @Test func openMenuFollowsSteamInstall() {
+        var nav = navigator(steamInstalled: false)
+        press(&nav, .menu, .down, .down)
+        #expect(nav.dialog?.options[nav.dialog!.focused] == .quit)
+        nav.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: true)
+        #expect(nav.dialog?.options == [.library, .openSteam, .closeSteam, .quit])
+        #expect(nav.dialog?.options[nav.dialog!.focused] == .quit)
     }
 
-    @Test func downFromSteamCardDoesNothing() {
+    @Test func libraryOptionOpensLibraryAndBackReturns() {
         var nav = navigator()
-        press(&nav, .right, .right, .right, .down)
-        #expect(nav.homeFocus == .rail(3))
-    }
-
-    @Test func optionsOpensPageAndBackReturnsToSameGame() {
-        var nav = navigator()
-        press(&nav, .right, .options)
-        #expect(nav.page == OpenPage(itemID: "b", focus: .play))
+        press(&nav, .right, .right)
+        openLibrary(&nav)
+        #expect(nav.dialog == nil)
+        #expect(nav.screen == .library)
+        #expect(nav.libraryIndex == 2)
+        #expect(nav.focusedItemID == "c")
+        press(&nav, .left)
         #expect(nav.focusedItemID == "b")
+        #expect(nav.handle(.back) == nil)
+        #expect(nav.screen == .home)
+        #expect(nav.railIndex == 2)
+        #expect(nav.focusedItemID == "c")
+
+        var other = navigator(library: ["b", "c", "d"])
+        openLibrary(&other)
+        #expect(other.libraryIndex == 0)
+        #expect(other.focusedItemID == "b")
+    }
+
+    @Test func libraryActions() {
+        var nav = navigator()
+        openLibrary(&nav)
+        press(&nav, .right)
+        #expect(nav.handle(.confirm) == .play("b"))
+        press(&nav, .options)
+        #expect(nav.page == OpenPage(itemID: "b", focus: .play))
         press(&nav, .back)
         #expect(nav.page == nil)
-        #expect(nav.homeFocus == .rail(1))
+        #expect(nav.screen == .library && nav.focusedItemID == "b")
+        press(&nav, .nextSection, .previousSection)
+        #expect(nav.screen == .library && nav.tabIndex == 0 && nav.focusedItemID == "b")
+        press(&nav, .menu)
+        #expect(nav.dialog?.kind == .menu)
+        press(&nav, .back)
+        #expect(nav.dialog == nil && nav.screen == .library)
     }
 
-    @Test func optionsOnSteamCardDoesNothing() {
-        var nav = navigator()
-        press(&nav, .right, .right, .right, .options)
+    @Test func libraryPlayAsksAboutAntiCheat() {
+        var nav = navigator(antiCheat: ["b"])
+        openLibrary(&nav)
+        press(&nav, .right)
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.dialog?.kind == .antiCheat(itemID: "b"))
+    }
+
+    @Test func libraryGridMoves() {
+        var nav = navigator(library: ["g0", "g1", "g2", "g3", "g4", "g5", "g6"])
+        openLibrary(&nav)
+        press(&nav, .right)
+        #expect(nav.libraryIndex == 1)
+        #expect(nav.focusedItemID == "g1")
+        press(&nav, .down)
+        #expect(nav.libraryIndex == 4)
+        press(&nav, .down)
+        #expect(nav.libraryIndex == 6)  // last row is shorter: land on its last item
+        press(&nav, .up, .right, .right)
+        #expect(nav.libraryIndex == 5)  // end of the row: doesn't wrap to the next one
+        press(&nav, .up, .up, .up)
+        #expect(nav.libraryIndex == 2)
+        press(&nav, .left, .left, .left)
+        #expect(nav.libraryIndex == 0)
+    }
+
+    @Test func emptyLibraryIsSafe() {
+        var nav = navigator(library: [])
+        openLibrary(&nav)
+        press(&nav, .right, .down, .options)
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.focusedItemID == nil)
         #expect(nav.page == nil)
     }
 
-    @Test func confirmOnMoreOpensPage() {
+    @Test func updateKeepsLibraryFocusOnSameItem() {
         var nav = navigator()
-        press(&nav, .down, .right, .confirm)
-        #expect(nav.page?.itemID == "a")
+        openLibrary(&nav)
+        press(&nav, .right)
+        nav.update(tabs: Self.tabs, library: ["z", "a", "b"], antiCheat: [], steamInstalled: true)
+        #expect(nav.libraryIndex == 2)
+        #expect(nav.focusedItemID == "b")
+        nav.update(tabs: Self.tabs, library: ["z", "a"], antiCheat: [], steamInstalled: true)
+        #expect(nav.libraryIndex == 1)
     }
+
+    // MARK: - Focus after playing
+
+    @Test func focusAfterPlayFromLibraryStaysInLibrary() {
+        var nav = navigator()
+        openLibrary(&nav)
+        press(&nav, .right, .right)
+        #expect(nav.handle(.confirm) == .play("c"))
+        nav.update(tabs: [HomeTab(genre: nil, games: ["c", "a", "b"])], library: ["a", "b", "c"],
+                   antiCheat: [], steamInstalled: true)
+        press(&nav, .left, .options)
+        nav.focus(itemID: "c")
+        #expect(nav.page == nil)
+        #expect(nav.screen == .library)
+        #expect(nav.libraryIndex == 2)
+        #expect(nav.focusedItemID == "c")
+    }
+
+    @Test func focusAfterPlayFromOtherTabFallsBackToAll() {
+        var nav = navigator()
+        press(&nav, .nextSection, .right)
+        nav.focus(itemID: "c")
+        #expect(nav.tabIndex == 1 && nav.railIndex == 1)
+        press(&nav, .options)
+        nav.focus(itemID: "a")
+        #expect(nav.page == nil)
+        #expect(nav.screen == .home)
+        #expect(nav.tabIndex == 0)
+        #expect(nav.railIndex == 0)
+        #expect(nav.focusedItemID == "a")
+        nav.focus(itemID: "missing")
+        #expect(nav.tabIndex == 0 && nav.railIndex == 0)
+    }
+
+    // MARK: - Clicks
+
+    @Test func clicksFocusAndSelectTab() {
+        var nav = navigator()
+        nav.selectTab(2)
+        #expect(nav.tabIndex == 2 && nav.railIndex == 0)
+        nav.focusRail(1)
+        #expect(nav.railIndex == 1 && nav.focusedItemID == "c")
+        nav.focusRail(5)
+        nav.selectTab(9)
+        #expect(nav.tabIndex == 2 && nav.railIndex == 1)
+        nav.focusLibrary(0)
+        #expect(nav.focusedItemID == "c")
+
+        press(&nav, .options)
+        nav.selectTab(0)
+        nav.focusRail(0)
+        #expect(nav.tabIndex == 2 && nav.railIndex == 1)
+        press(&nav, .back, .menu)
+        nav.selectTab(0)
+        nav.focusRail(0)
+        #expect(nav.tabIndex == 2 && nav.railIndex == 1)
+
+        press(&nav, .up, .confirm)  // the menu's Biblioteca
+        #expect(nav.screen == .library)
+        nav.focusLibrary(0)
+        #expect(nav.focusedItemID == "a")
+        nav.focusLibrary(7)
+        nav.focusRail(0)
+        nav.selectTab(0)
+        #expect(nav.libraryIndex == 0 && nav.tabIndex == 2)
+        press(&nav, .options)
+        nav.focusLibrary(1)
+        #expect(nav.focusedItemID == "a")
+    }
+
+    // MARK: - Page
 
     @Test func pageNavigation() {
         var nav = navigator()
@@ -134,47 +375,6 @@ import Testing
         #expect(nav.dialog?.kind == .antiCheat(itemID: "a"))
     }
 
-    @Test func sectionsDontWrap() {
-        var nav = navigator()
-        press(&nav, .previousSection)
-        #expect(nav.section == .home)
-        press(&nav, .nextSection, .nextSection, .nextSection)
-        #expect(nav.section == .add)
-        press(&nav, .previousSection)
-        #expect(nav.section == .games)
-    }
-
-    @Test func selectJumpsToSectionButNotOverPageOrDialog() {
-        var nav = navigator()
-        nav.select(.add)
-        #expect(nav.section == .add)
-        nav.select(.home)
-        press(&nav, .options)
-        nav.select(.games)
-        #expect(nav.section == .home)
-        press(&nav, .back, .menu)
-        nav.select(.games)
-        #expect(nav.section == .home)
-    }
-
-    @Test func clickFocusesRailAndButtons() {
-        var nav = navigator()
-        nav.focusHome(.rail(2))
-        #expect(nav.homeFocus == .rail(2))
-        #expect(nav.focusedItemID == "c")
-        nav.focusHome(.more)
-        #expect(nav.homeFocus == .more)
-        #expect(nav.focusedItemID == "c")
-        nav.focusHome(.rail(3))
-        nav.focusHome(.play)
-        #expect(nav.homeFocus == .rail(3))
-        nav.focusHome(.rail(9))
-        #expect(nav.homeFocus == .rail(3))
-        press(&nav, .menu)
-        nav.focusHome(.rail(0))
-        #expect(nav.homeFocus == .rail(3))
-    }
-
     @Test func clickFocusesPageControls() {
         var nav = navigator()
         nav.focusPage(.option(2))
@@ -188,90 +388,26 @@ import Testing
         #expect(nav.page?.focus == .play)
     }
 
-    @Test func clickFocusesGridCell() {
-        var nav = navigator()
-        nav.select(.games)
-        nav.focusGrid(2)
-        #expect(nav.focusedItemID == "c")
-        nav.focusGrid(5)
-        #expect(nav.focusedItemID == "c")
-        press(&nav, .options)
-        nav.focusGrid(0)
-        #expect(nav.focusedItemID == "c")
-    }
+    // MARK: - Dialogs
 
     @Test func clickFocusesDialogOption() {
         var nav = navigator()
         nav.focusDialog(1)
         #expect(nav.dialog == nil)
         press(&nav, .menu)
-        nav.focusDialog(2)
-        #expect(nav.dialog?.focused == 2)
         nav.focusDialog(3)
-        #expect(nav.dialog?.focused == 2)
+        #expect(nav.dialog?.focused == 3)
+        nav.focusDialog(4)
+        #expect(nav.dialog?.focused == 3)
         #expect(press(&nav, .confirm) == .quit)
     }
 
-    @Test func sectionsIgnoredWhilePageOrDialogOpen() {
+    @Test func dialogFocusClampsAndBackCloses() {
         var nav = navigator()
-        press(&nav, .options, .nextSection)
-        #expect(nav.section == .home)
-        press(&nav, .back, .menu, .nextSection)
-        #expect(nav.section == .home)
-    }
-
-    @Test func gridMovesByColumns() {
-        var nav = navigator(grid: ["g0", "g1", "g2", "g3", "g4", "g5", "g6"])
-        nav.setGridColumns(3)
-        press(&nav, .nextSection, .right)
-        #expect(nav.gridIndex == 1)
-        #expect(nav.focusedItemID == "g1")
-        press(&nav, .down)
-        #expect(nav.gridIndex == 4)
-        press(&nav, .down)
-        #expect(nav.gridIndex == 6)
-        press(&nav, .up, .right, .right)
-        #expect(nav.gridIndex == 5)  // end of the row: doesn't wrap to the next one
-        #expect(nav.handle(.confirm) == .play("g5"))
-        press(&nav, .options)
-        #expect(nav.page?.itemID == "g5")
+        press(&nav, .menu, .up, .down, .down, .down, .down, .down)
+        #expect(nav.dialog?.focused == 3)
         press(&nav, .back)
-        #expect(nav.section == .games && nav.gridIndex == 5)
-    }
-
-    @Test func emptyGridIsSafe() {
-        var nav = navigator(grid: [])
-        press(&nav, .nextSection, .right, .down)
-        #expect(nav.handle(.confirm) == nil)
-        #expect(nav.focusedItemID == nil)
-    }
-
-    @Test func addSectionConfirm() {
-        var nav = navigator()
-        press(&nav, .nextSection, .nextSection)
-        #expect(nav.handle(.confirm) == .openSteam)
-        nav.update(rail: [.steam], grid: [], antiCheat: [], steamInstalled: false)
-        #expect(nav.handle(.confirm) == .installSteam)
-    }
-
-    @Test func menuDialog() {
-        var nav = navigator()
-        press(&nav, .menu)
-        #expect(nav.dialog?.kind == .menu)
-        #expect(nav.dialog?.options == [.openSteam, .closeSteam, .quit])
-        #expect(press(&nav, .down, .down, .confirm) == .quit)
-        press(&nav, .menu, .back)
         #expect(nav.dialog == nil)
-        press(&nav, .menu)
-        #expect(nav.handle(.confirm) == .openSteam)
-        press(&nav, .menu, .down)
-        #expect(nav.handle(.confirm) == .closeSteam)
-    }
-
-    @Test func dialogFocusClamps() {
-        var nav = navigator()
-        press(&nav, .menu, .up, .down, .down, .down, .down)
-        #expect(nav.dialog?.focused == 2)
     }
 
     @Test func openingDialogBackDismisses() {
@@ -318,67 +454,5 @@ import Testing
         nav.present(.closeSteamWhileDownloading)
         #expect(nav.dialog?.options == [.closeAnyway, .cancel])
         #expect(nav.handle(.confirm) == .closeSteam)
-    }
-
-    @Test func updateKeepsFocusOnSameItem() {
-        var nav = navigator()
-        press(&nav, .right)
-        nav.update(rail: [.game("z"), .game("a"), .game("b"), .steam], grid: ["z", "a", "b"], antiCheat: [], steamInstalled: true)
-        #expect(nav.homeFocus == .rail(2))
-        #expect(nav.focusedItemID == "b")
-    }
-
-    @Test func updateKeepsGridFocusOnSameItem() {
-        var nav = navigator()
-        nav.setGridColumns(3)
-        press(&nav, .nextSection, .right)
-        nav.update(rail: [.steam], grid: ["z", "a", "b"], antiCheat: [], steamInstalled: true)
-        #expect(nav.gridIndex == 2)
-    }
-
-    @Test func updateClampsWhenFocusedItemDisappears() {
-        var nav = navigator()
-        press(&nav, .right, .right, .options)
-        #expect(nav.page?.itemID == "c")
-        nav.update(rail: [.game("a"), .steam], grid: ["a"], antiCheat: [], steamInstalled: true)
-        #expect(nav.homeFocus == .rail(1))
-        #expect(nav.page == nil)
-    }
-
-    @Test func updateKeepsButtonsFocusWhileGameRemains() {
-        var nav = navigator()
-        press(&nav, .right, .down)
-        nav.update(rail: [.game("b"), .game("a"), .steam], grid: ["a", "b"], antiCheat: [], steamInstalled: true)
-        #expect(nav.homeFocus == .play)
-        #expect(nav.focusedItemID == "b")
-    }
-
-    @Test func focusGameMovesFocusToIt() {
-        var nav = navigator()
-        nav.focus(itemID: "c")
-        #expect(nav.section == .home && nav.homeFocus == .rail(2))
-    }
-
-    @Test func emptyLibraryFocusesSteamCard() {
-        var nav = ConsoleNavigator()
-        nav.update(rail: [.steam], grid: [], antiCheat: [], steamInstalled: true)
-        #expect(nav.homeFocus == .rail(0))
-        #expect(nav.focusedItemID == nil)
-        press(&nav, .down, .options)
-        #expect(nav.homeFocus == .rail(0))
-        #expect(nav.page == nil)
-    }
-}
-
-extension ConsoleNavigatorTests {
-    /// A game appearing ahead of a focused "Abrir Steam" card must not steal focus (review #5).
-    @Test func updateKeepsFocusOnSteamCard() {
-        var nav = navigator()
-        press(&nav, .right, .right, .right)
-        #expect(nav.homeFocus == .rail(3))
-        nav.update(rail: [.game("a"), .game("b"), .game("new"), .game("c"), .steam],
-                   grid: ["a", "b", "new", "c"], antiCheat: [], steamInstalled: true)
-        #expect(nav.homeFocus == .rail(4))
-        #expect(nav.focusedItemID == nil)
     }
 }

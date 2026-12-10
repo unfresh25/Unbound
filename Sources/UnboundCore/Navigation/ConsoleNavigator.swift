@@ -1,95 +1,107 @@
 /// Where the focus is in the console UI, and how each action moves it.
 /// There is always exactly one focused element: the dialog's option, the page's control,
-/// or the section's own focus.
+/// or the screen's own focus (a cover in Home's row or in the Library grid).
 public struct ConsoleNavigator: Sendable, Equatable {
-    public private(set) var section: ConsoleSection = .home
-    public private(set) var rail: [RailEntry] = [.steam]
-    public private(set) var grid: [String] = []
-    public private(set) var gridIndex = 0
-    public private(set) var gridColumns = 1
+    public private(set) var screen: ConsoleScreen = .home
+    public private(set) var tabs: [HomeTab] = []
+    public private(set) var tabIndex = 0
+    public private(set) var railIndex = 0
+    public private(set) var library: [String] = []
+    public private(set) var libraryIndex = 0
+    public private(set) var libraryColumns = 1
     public private(set) var page: OpenPage?
     public private(set) var dialog: Dialog?
     public private(set) var steamInstalled = true
     public private(set) var antiCheat: Set<String> = []
 
-    private var railIndex = 0
-    private var onButtons = false
-    private var onMore = false
-
     public init() {}
 
-    public var homeFocus: HomeFocus {
-        guard onButtons else { return .rail(railIndex) }
-        return onMore ? .more : .play
+    /// The games in Home's row: those of the selected tab.
+    public var homeGames: [String] {
+        tabs.indices.contains(tabIndex) ? tabs[tabIndex].games : []
     }
 
     /// The game whose artwork should fill the background.
     public var focusedItemID: String? {
         if let page { return page.itemID }
-        switch section {
-        case .home: return railGame(railIndex)
-        case .games: return grid.indices.contains(gridIndex) ? grid[gridIndex] : nil
-        case .add: return nil
+        switch screen {
+        case .home: return homeGame
+        case .library: return libraryGame
         }
     }
 
     // MARK: - Updates from the app
 
-    public mutating func update(rail newRail: [RailEntry], grid newGrid: [String], antiCheat: Set<String>, steamInstalled: Bool) {
-        // Keep the focused card, the Steam card included, unless it was only focused for lack of games.
-        var railEntry = rail.indices.contains(railIndex) ? rail[railIndex] : nil
-        if railEntry == .steam, rail.count == 1 { railEntry = nil }
-        let gridID = grid.indices.contains(gridIndex) ? grid[gridIndex] : nil
+    /// Keeps the tab by genre and the focus by game id; a vanished tab falls back to "Todos".
+    public mutating func update(tabs newTabs: [HomeTab], library newLibrary: [String], antiCheat: Set<String>, steamInstalled: Bool) {
+        let genreID = tabs.indices.contains(tabIndex) ? tabs[tabIndex].genre?.id : nil
+        let homeID = homeGame
+        let libraryID = libraryGame
 
-        rail = newRail
-        grid = newGrid
+        tabs = newTabs
+        library = newLibrary
         self.antiCheat = antiCheat
         self.steamInstalled = steamInstalled
 
-        if let railEntry, let i = rail.firstIndex(of: railEntry) {
-            railIndex = i
-        } else {
-            railIndex = min(railIndex, max(rail.count - 1, 0))
-            onButtons = false
-        }
-        if railGame(railIndex) == nil { onButtons = false }
+        tabIndex = tabs.firstIndex { $0.genre?.id == genreID } ?? 0
+        railIndex = Self.index(of: homeID, in: homeGames, clamping: railIndex)
+        libraryIndex = Self.index(of: libraryID, in: library, clamping: libraryIndex)
 
-        if let gridID, let i = grid.firstIndex(of: gridID) {
-            gridIndex = i
-        } else {
-            gridIndex = min(gridIndex, max(grid.count - 1, 0))
+        if let id = page?.itemID, !library.contains(id), !tabs.contains(where: { $0.games.contains(id) }) {
+            page = nil
         }
-
-        if let id = page?.itemID, !grid.contains(id), !rail.contains(.game(id)) { page = nil }
+        if var dialog, dialog.kind == .menu {
+            let focused = dialog.options[dialog.focused]
+            dialog.options = options(for: .menu)
+            dialog.focused = dialog.options.firstIndex(of: focused) ?? min(dialog.focused, dialog.options.count - 1)
+            self.dialog = dialog
+        }
     }
 
-    public mutating func setGridColumns(_ n: Int) {
-        gridColumns = max(n, 1)
+    public mutating func setLibraryColumns(_ n: Int) {
+        libraryColumns = max(n, 1)
     }
 
-    /// Brings focus back to a game, for example after it closes.
+    /// Brings focus back to a game, for example after it closes. Home looks in the current tab,
+    /// then in "Todos"; if the game is in neither (or not in the Library), nothing changes.
     public mutating func focus(itemID: String) {
-        guard let i = rail.firstIndex(of: .game(itemID)) else { return }
-        section = .home
-        railIndex = i
-        onButtons = false
+        switch screen {
+        case .library:
+            guard let i = library.firstIndex(of: itemID) else { return }
+            libraryIndex = i
+        case .home:
+            if let i = homeGames.firstIndex(of: itemID) {
+                railIndex = i
+            } else if let all = tabs.firstIndex(where: { $0.genre == nil }),
+                      let i = tabs[all].games.firstIndex(of: itemID) {
+                tabIndex = all
+                railIndex = i
+            } else {
+                return
+            }
+        }
         page = nil
     }
 
-    /// A click on Home. The buttons only take focus while a game is focused in the rail.
-    public mutating func focusHome(_ target: HomeFocus) {
-        guard page == nil, dialog == nil else { return }
-        switch target {
-        case .rail(let i):
-            guard rail.indices.contains(i) else { return }
-            section = .home
-            railIndex = i
-            onButtons = false
-        case .play, .more:
-            guard section == .home, railGame(railIndex) != nil else { return }
-            onButtons = true
-            onMore = target == .more
-        }
+    // MARK: - Clicks
+
+    /// A click on a genre tab. Like LB/RB, it focuses the tab's first game.
+    public mutating func selectTab(_ index: Int) {
+        guard isScreenFocused(.home), tabs.indices.contains(index) else { return }
+        tabIndex = index
+        railIndex = 0
+    }
+
+    /// A click on a cover in Home's row.
+    public mutating func focusRail(_ index: Int) {
+        guard isScreenFocused(.home), homeGames.indices.contains(index) else { return }
+        railIndex = index
+    }
+
+    /// A click on a cover in the Library grid.
+    public mutating func focusLibrary(_ index: Int) {
+        guard isScreenFocused(.library), library.indices.contains(index) else { return }
+        libraryIndex = index
     }
 
     /// A click on the open game page.
@@ -107,20 +119,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
         self.dialog = dialog
     }
 
-    /// A click on a cover in the Games grid.
-    public mutating func focusGrid(_ index: Int) {
-        guard page == nil, dialog == nil, section == .games, grid.indices.contains(index) else { return }
-        gridIndex = index
-    }
-
-    /// A click on a tab. Like LB/RB, it does nothing while a page or dialog is open.
-    public mutating func select(_ newSection: ConsoleSection) {
-        guard page == nil, dialog == nil else { return }
-        section = newSection
-    }
-
     public mutating func present(_ kind: DialogKind) {
-        dialog = Dialog(kind: kind, options: Self.options(for: kind))
+        dialog = Dialog(kind: kind, options: options(for: kind))
     }
 
     public mutating func dismissDialog() {
@@ -132,51 +132,45 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public mutating func handle(_ action: ConsoleAction) -> ConsoleCommand? {
         if dialog != nil { return handleDialog(action) }
         if page != nil { return handlePage(action) }
-        switch action {
-        case .menu:
+        if action == .menu {
             present(.menu)
             return nil
-        case .previousSection:
-            moveSection(by: -1)
-            return nil
-        case .nextSection:
-            moveSection(by: 1)
-            return nil
-        default:
-            break
         }
-        switch section {
+        switch screen {
         case .home: return handleHome(action)
-        case .games: return handleGrid(action)
-        case .add: return action == .confirm ? steamCardCommand : nil
+        case .library: return handleLibrary(action)
         }
     }
 
     // MARK: - Private
 
-    private static func options(for kind: DialogKind) -> [DialogOption] {
+    private var homeGame: String? {
+        homeGames.indices.contains(railIndex) ? homeGames[railIndex] : nil
+    }
+
+    private var libraryGame: String? {
+        library.indices.contains(libraryIndex) ? library[libraryIndex] : nil
+    }
+
+    private func isScreenFocused(_ target: ConsoleScreen) -> Bool {
+        page == nil && dialog == nil && screen == target
+    }
+
+    /// Where `id` sits in `list`, or the old index clamped to the new range.
+    private static func index(of id: String?, in list: [String], clamping old: Int) -> Int {
+        if let id, let i = list.firstIndex(of: id) { return i }
+        return min(old, max(list.count - 1, 0))
+    }
+
+    private func options(for kind: DialogKind) -> [DialogOption] {
         switch kind {
-        case .menu: [.openSteam, .closeSteam, .quit]
+        case .menu: steamInstalled ? [.library, .openSteam, .closeSteam, .quit] : [.library, .installSteam, .quit]
         case .antiCheat: [.playAnyway, .cancel]
         case .opening: [.back]
         case .openFailed: [.openSteam, .back]
         case .foreignSteam: [.restartSteam, .playAnyway]
         case .closeSteamWhileDownloading: [.closeAnyway, .cancel]
         }
-    }
-
-    private var steamCardCommand: ConsoleCommand {
-        steamInstalled ? .openSteam : .installSteam
-    }
-
-    private func railGame(_ i: Int) -> String? {
-        guard rail.indices.contains(i), case .game(let id) = rail[i] else { return nil }
-        return id
-    }
-
-    private mutating func moveSection(by delta: Int) {
-        guard let next = ConsoleSection(rawValue: section.rawValue + delta) else { return }
-        section = next
     }
 
     private mutating func play(_ id: String) -> ConsoleCommand? {
@@ -191,51 +185,54 @@ public struct ConsoleNavigator: Sendable, Equatable {
         page = OpenPage(itemID: id, focus: .play)
     }
 
+    /// Opens the Library on the game focused now, if it is there.
+    private mutating func openLibrary() {
+        libraryIndex = focusedItemID.flatMap { library.firstIndex(of: $0) } ?? 0
+        screen = .library
+    }
+
+    private mutating func moveTab(by delta: Int) {
+        let next = tabIndex + delta
+        guard tabs.indices.contains(next) else { return }
+        tabIndex = next
+        railIndex = 0
+    }
+
     private mutating func handleHome(_ action: ConsoleAction) -> ConsoleCommand? {
-        let game = railGame(railIndex)
-        if onButtons, let game {
-            switch action {
-            case .up, .back: onButtons = false
-            case .left: onMore = false
-            case .right: onMore = true
-            case .confirm:
-                if onMore { openPage(game); return nil }
-                return play(game)
-            case .options: openPage(game)
-            default: break
-            }
-            return nil
-        }
         switch action {
+        case .previousSection: moveTab(by: -1)
+        case .nextSection: moveTab(by: 1)
         case .left: railIndex = max(railIndex - 1, 0)
-        case .right: railIndex = min(railIndex + 1, rail.count - 1)
-        case .down:
-            if game != nil { onButtons = true; onMore = false }
+        case .right: railIndex = max(min(railIndex + 1, homeGames.count - 1), 0)
         case .confirm:
-            guard let game else { return steamCardCommand }
+            guard let game = homeGame else { return steamInstalled ? nil : .installSteam }
             return play(game)
         case .options:
-            if let game { openPage(game) }
+            if let game = homeGame { openPage(game) }
         default: break
         }
         return nil
     }
 
-    private mutating func handleGrid(_ action: ConsoleAction) -> ConsoleCommand? {
-        guard !grid.isEmpty else { return nil }
-        let column = gridIndex % gridColumns
+    private mutating func handleLibrary(_ action: ConsoleAction) -> ConsoleCommand? {
+        if action == .back {
+            screen = .home
+            return nil
+        }
+        guard !library.isEmpty else { return nil }
+        let column = libraryIndex % libraryColumns
         switch action {
-        case .left: if column > 0 { gridIndex -= 1 }
-        case .right: if column < gridColumns - 1, gridIndex + 1 < grid.count { gridIndex += 1 }
-        case .up: if gridIndex - gridColumns >= 0 { gridIndex -= gridColumns }
+        case .left: if column > 0 { libraryIndex -= 1 }
+        case .right: if column < libraryColumns - 1, libraryIndex + 1 < library.count { libraryIndex += 1 }
+        case .up: if libraryIndex - libraryColumns >= 0 { libraryIndex -= libraryColumns }
         case .down:
-            if gridIndex + gridColumns < grid.count {
-                gridIndex += gridColumns
-            } else if gridIndex / gridColumns < (grid.count - 1) / gridColumns {
-                gridIndex = grid.count - 1  // last row is shorter: land on its last item
+            if libraryIndex + libraryColumns < library.count {
+                libraryIndex += libraryColumns
+            } else if libraryIndex / libraryColumns < (library.count - 1) / libraryColumns {
+                libraryIndex = library.count - 1  // last row is shorter: land on its last item
             }
-        case .confirm: return play(grid[gridIndex])
-        case .options: openPage(grid[gridIndex])
+        case .confirm: return play(library[libraryIndex])
+        case .options: openPage(library[libraryIndex])
         default: break
         }
         return nil
@@ -288,7 +285,12 @@ public struct ConsoleNavigator: Sendable, Equatable {
             return nil
         case .confirm:
             self.dialog = nil
-            return command(for: dialog.options[dialog.focused], in: dialog.kind)
+            let option = dialog.options[dialog.focused]
+            if option == .library {
+                openLibrary()
+                return nil
+            }
+            return command(for: option, in: dialog.kind)
         default: break
         }
         self.dialog = dialog
@@ -298,6 +300,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     private func command(for option: DialogOption, in kind: DialogKind) -> ConsoleCommand? {
         switch (option, kind) {
         case (.openSteam, _): .openSteam
+        case (.installSteam, _): .installSteam
         case (.closeSteam, _), (.closeAnyway, _): .closeSteam
         case (.quit, _): .quit
         case (.playAnyway, .antiCheat(let id)), (.playAnyway, .foreignSteam(let id)): .forcePlay(id)

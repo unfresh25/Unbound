@@ -6,20 +6,9 @@ public enum ConsoleAction: Sendable, Equatable {
     case menu
 }
 
-public enum ConsoleSection: Int, CaseIterable, Sendable {
-    case home, games, add
-}
-
-/// A card in Home's top row: a game, or the Steam card ("Open Steam" / "Install Steam").
-public enum RailEntry: Sendable, Equatable {
-    case game(String)
-    case steam
-}
-
-public enum HomeFocus: Sendable, Equatable {
-    case rail(Int)
-    case play
-    case more
+/// The full-screen view under any page or dialog: Home's genre tabs, or the Library grid.
+public enum ConsoleScreen: Sendable, Equatable {
+    case home, library
 }
 
 public enum PageOption: Int, CaseIterable, Sendable {
@@ -51,7 +40,8 @@ public enum DialogKind: Sendable, Equatable {
 }
 
 public enum DialogOption: Sendable, Equatable {
-    case openSteam, closeSteam, quit
+    case library
+    case openSteam, installSteam, closeSteam, quit
     case playAnyway, cancel, back
     case restartSteam, closeAnyway
 }
