@@ -36,7 +36,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
     // MARK: - Updates from the app
 
     public mutating func update(rail newRail: [RailEntry], grid newGrid: [String], antiCheat: Set<String>, steamInstalled: Bool) {
-        let railID = railGame(railIndex)
+        // Keep the focused card, the Steam card included, unless it was only focused for lack of games.
+        var railEntry = rail.indices.contains(railIndex) ? rail[railIndex] : nil
+        if railEntry == .steam, rail.count == 1 { railEntry = nil }
         let gridID = grid.indices.contains(gridIndex) ? grid[gridIndex] : nil
 
         rail = newRail
@@ -44,7 +46,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         self.antiCheat = antiCheat
         self.steamInstalled = steamInstalled
 
-        if let railID, let i = rail.firstIndex(of: .game(railID)) {
+        if let railEntry, let i = rail.firstIndex(of: railEntry) {
             railIndex = i
         } else {
             railIndex = min(railIndex, max(rail.count - 1, 0))

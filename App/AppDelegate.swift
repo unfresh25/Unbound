@@ -2,20 +2,24 @@ import AppKit
 import UnboundCore
 
 /// Owns the console model, remembers full screen, and runs the quit flow: Steam closes with
-/// Unbound unless it's downloading, in which case Unbound steps out of the Dock, waits, then quits.
+/// Unbound unless a game is running or Steam is downloading. Then Unbound steps out of the Dock,
+/// waits, and quits. A shutdown, restart or logout never waits.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = ConsoleModel()
 
     private static let fullScreenKey = "console.fullScreen"
     private var restored = false
-    private var waitingForDownload: Task<Void, Never>?
+    private var waitingToQuit: Task<Void, Never>?
     private var quitApproved = false
+    private var systemShuttingDown = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(didEnterFullScreen), name: NSWindow.didEnterFullScreenNotification, object: nil)
         center.addObserver(self, selector: #selector(didExitFullScreen), name: NSWindow.didExitFullScreenNotification, object: nil)
         center.addObserver(self, selector: #selector(didBecomeKey), name: NSWindow.didBecomeKeyNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(willPowerOff), name: NSWorkspace.willPowerOffNotification, object: nil)
     }
 
     // MARK: - Quitting
@@ -26,44 +30,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if quitApproved || !model.steamIsRunning { return .terminateNow }
+        if quitApproved { return .terminateNow }
 
-        if !model.steamIsDownloading {
+        if model.installStep != nil {
             Task {
-                try? await model.closeSteam()
+                await model.abandonSteamInstall()
                 NSApp.reply(toApplicationShouldTerminate: true)
             }
             return .terminateLater
         }
 
-        guard waitingForDownload == nil else { return .terminateCancel }
-        model.notice = String(localized: "Steam terminará de descargar y se cerrará solo.")
-        waitingForDownload = Task {
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
+        guard waitingToQuit == nil else { return .terminateCancel }
+        let shuttingDown = systemShuttingDown
+        Task {
+            switch await model.quitPlan(systemShuttingDown: shuttingDown) {
+            case .quitNow:
+                NSApp.reply(toApplicationShouldTerminate: true)
+            case .closeSteamThenQuit:
+                try? await model.closeSteam()
+                NSApp.reply(toApplicationShouldTerminate: true)
+            case .waitForGame:
+                NSApp.reply(toApplicationShouldTerminate: false)
+                stepAside(notice: String(localized: "Unbound se cerrará cuando termines de jugar."))
+            case .waitForDownload:
+                NSApp.reply(toApplicationShouldTerminate: false)
+                stepAside(notice: String(localized: "Steam terminará de descargar y se cerrará solo."))
+            }
+        }
+        return .terminateLater
+    }
+
+    /// Leaves the Dock and checks every 15 s; quits once nothing needs Steam's bottle,
+    /// or right away if Steam is gone (the player quit it, or it crashed).
+    private func stepAside(notice: String) {
+        model.notice = notice
+        model.isQuitting = true
+        waitingToQuit = Task {
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
             model.notice = nil
             Self.consoleWindow?.orderOut(nil)
             NSApp.setActivationPolicy(.accessory)
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
-                guard !Task.isCancelled else { return }
-                if !model.steamIsDownloading {
+            while true {
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                switch await model.quitPlan(systemShuttingDown: false) {
+                case .waitForGame, .waitForDownload:
+                    continue
+                case .closeSteamThenQuit:
                     try? await model.closeSteam()
-                    quitApproved = true
-                    NSApp.terminate(nil)
-                    return
+                case .quitNow:
+                    break
                 }
+                guard !Task.isCancelled else { return }
+                quitApproved = true
+                NSApp.terminate(nil)
+                return
             }
         }
-        return .terminateCancel
     }
 
-    /// Opening Unbound again while it waits for a download resumes the normal session.
+    /// A shutdown, restart or logout doesn't wait for anything: the next quit closes Steam and goes.
+    @objc private func willPowerOff(_ note: Notification) {
+        systemShuttingDown = true
+        waitingToQuit?.cancel()
+        waitingToQuit = nil
+    }
+
+    /// Opening Unbound again while it waits to quit resumes the normal session.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        guard let waiting = waitingForDownload else { return true }
+        guard let waiting = waitingToQuit else { return true }
         waiting.cancel()
-        waitingForDownload = nil
+        waitingToQuit = nil
         model.notice = nil
+        model.isQuitting = false
         NSApp.setActivationPolicy(.regular)
         Self.consoleWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate()

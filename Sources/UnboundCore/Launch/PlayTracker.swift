@@ -24,9 +24,22 @@ public struct PlayTracker: Sendable, Equatable {
 
     public init() {}
 
-    public mutating func start(itemID: String, at time: Date) {
+    /// Whether a launch is being watched: opening, or the game is running.
+    public var isWatching: Bool {
+        switch phase {
+        case .opening, .playing: true
+        case .idle, .failed: false
+        }
+    }
+
+    /// Starts watching a launch. Ignored (returns false) while another is still watched:
+    /// Steam runs one game at a time, and a second watch would race the first.
+    @discardableResult
+    public mutating func start(itemID: String, at time: Date) -> Bool {
+        guard !isWatching else { return false }
         phase = .opening(itemID: itemID, since: time)
         panelVisible = true
+        return true
     }
 
     public mutating func dismissPanel() {

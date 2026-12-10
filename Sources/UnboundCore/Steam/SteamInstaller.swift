@@ -45,13 +45,15 @@ public struct SteamInstaller: Sendable {
         }
     }
 
+    public static let bottleName = "Steam"
+
     public func install(progress: @escaping @Sendable (SteamInstallStep) -> Void) async throws -> SteamWindowsInstall {
         progress(.preparing(0))
         let (wine, dxvkRoot) = try await prepareRuntimes { progress(.preparing($0)) }
 
         progress(.creatingBottle)
         let bottles = BottleManager(paths: paths, wine: wine, runner: runner)
-        var bottle = try await bottles.create(name: "Steam")
+        var bottle = try await bottles.create(name: Self.bottleName)
         do {
             try DXVKInstaller().install(dxvkRoot: dxvkRoot, into: paths.bottle(bottle.id))
             bottle.dxvkInstalled = true

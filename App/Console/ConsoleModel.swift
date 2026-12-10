@@ -29,14 +29,14 @@ final class ConsoleModel {
     @ObservationIgnored private var wine: WineInstallation?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var playTask: Task<Void, Never>?
-    /// Keeps App Nap from stretching the checks while Unbound is hidden behind a game.
-    @ObservationIgnored private var playActivity: NSObjectProtocol?
     @ObservationIgnored private let log = Logger(subsystem: "io.github.unbound", category: "play")
     /// The game to start once the player agrees to close Steam mid-download.
     @ObservationIgnored private var pendingRestart: String?
     /// Set when the player confirmed closing Steam despite a download, so it isn't asked again.
     @ObservationIgnored private var closeConfirmed = false
     @ObservationIgnored private lazy var artworkResolver = makeArtworkResolver()
+    /// Set while Unbound waits to quit; a game ending then doesn't bring the console back.
+    @ObservationIgnored var isQuitting = false
 
     init() {
         input.onAction = { [weak self] action in self?.handle(action) }
@@ -85,9 +85,10 @@ final class ConsoleModel {
         let reader = SteamLibraryReader(install: steam)
         let apps = reader.installedGames()
         let owner = apps.lazy.compactMap(\.ownerSteamID64).first
+        let playtimes = reader.playtimes(owner: owner)
         items = Library.compose(
             apps: apps,
-            playtime: { reader.playtimeMinutes(appID: $0.appID, owner: $0.ownerSteamID64) },
+            playtime: { playtimes[$0.appID] },
             steamWroteAt: reader.localConfigModified(owner: owner),
             state: LibraryStateStore(paths: paths).load()
         )
@@ -102,7 +103,9 @@ final class ConsoleModel {
     private func watchLibrary() {
         watchTask?.cancel()
         guard let steam else { return }
-        let watcher = DirectoryWatcher(directories: SteamLibraryReader(install: steam).steamappsFolders())
+        // Only manifests and the library list change the library; a game's logs or a download's chunks don't.
+        let watcher = DirectoryWatcher(directories: SteamLibraryReader(install: steam).steamappsFolders(),
+                                       relevant: SteamLibraryReader.isLibraryFile)
         watchTask = Task { [weak self] in
             for await _ in watcher.changes() {
                 self?.reloadLibrary()
@@ -214,36 +217,34 @@ final class ConsoleModel {
             navigator.present(.foreignSteam(itemID: id))
             return
         }
-        tracker.start(itemID: id, at: .now)
+        // One launch at a time: a second Play while one is watched would send Steam another
+        // -applaunch and race the first watch.
+        guard tracker.start(itemID: id, at: .now) else { return }
         navigator.present(.opening(itemID: id))
         watchPlay(item, prefix: steam.prefix)
         try await controller.play(appID: item.appID)
     }
 
     /// One task for the whole play: every 2 s while opening, every 5 s while playing.
+    /// The task owns its activity, which keeps App Nap from stretching the checks while Unbound
+    /// is hidden behind the game. A cancelled task stops before touching the tracker.
     private func watchPlay(_ item: LibraryItem, prefix: URL) {
         playTask?.cancel()
         let dirName = item.installDir.lastPathComponent
-        if playActivity == nil {
-            playActivity = ProcessInfo.processInfo.beginActivity(
-                options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching a game Unbound started")
-        }
         playTask = Task {
-            defer {
-                if let activity = playActivity {
-                    ProcessInfo.processInfo.endActivity(activity)
-                    playActivity = nil
-                }
-            }
-            while !Task.isCancelled {
+            let activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching a game Unbound started")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
+            while true {
                 let interval: Duration
                 switch tracker.phase {
                 case .opening: interval = .seconds(2)
                 case .playing: interval = .seconds(5)
                 case .idle, .failed: return
                 }
-                try? await Task.sleep(for: interval)
+                do { try await Task.sleep(for: interval) } catch { return }
                 let running = await PlayWatch.isRunning(installDirName: dirName, prefix: prefix)
+                guard !Task.isCancelled else { return }
                 if let event = tracker.observe(gameRunning: running, at: .now) {
                     react(to: event)
                 }
@@ -264,6 +265,7 @@ final class ConsoleModel {
             try? store.save(state)
             reloadLibrary()
             navigator.focus(itemID: session.itemID)
+            guard !isQuitting else { return }
             NSApp.unhide(nil)
             // Activation is cooperative since macOS 14: ask on behalf of whatever is in front now
             // (the game just quit), so Unbound gets the controller again without a click.
@@ -300,6 +302,19 @@ final class ConsoleModel {
         try await steamController?.close()
     }
 
+    /// Whether any library game is running in Steam's bottle, however it was started.
+    func gameIsRunning() async -> Bool {
+        guard let steam else { return false }
+        if case .playing = tracker.phase { return true }
+        return await PlayWatch.anyRunning(installDirNames: items.map(\.installDir.lastPathComponent), prefix: steam.prefix)
+    }
+
+    func quitPlan(systemShuttingDown: Bool) async -> QuitPlan {
+        let gameRunning = await gameIsRunning()
+        return QuitPlan(steamRunning: steamIsRunning, downloading: steamIsDownloading,
+                        gameRunning: gameRunning, systemShuttingDown: systemShuttingDown)
+    }
+
     // MARK: - Installing Steam
 
     func installSteam() async {
@@ -328,6 +343,19 @@ final class ConsoleModel {
             installStep = nil
             installFailed = true
             installRetryFocused = true
+        }
+    }
+
+    /// Quitting mid-install: stop the installer's Wine and remove the half-made bottle,
+    /// so nothing keeps running and the next launch starts clean.
+    func abandonSteamInstall() async {
+        let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
+        guard let root = await runtimes.installedRoot(Runtimes.wine) else { return }
+        let bottles = BottleManager(paths: paths, wine: WineInstallation(root: root), runner: runner)
+        let list = (try? await bottles.list()) ?? []
+        for bottle in SteamWindowsInstall.unfinished(in: list, paths: paths) {
+            log.notice("removing unfinished Steam bottle \(bottle.id, privacy: .public)")
+            try? await bottles.delete(id: bottle.id)
         }
     }
 

@@ -17,6 +17,7 @@ final class HIDGamepadReader {
 
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private var devices: [IOHIDDevice] = []
+    private var listening = true
 
     init() {
         let matches = [kHIDUsage_GD_GamePad, kHIDUsage_GD_Joystick].map {
@@ -50,8 +51,24 @@ final class HIDGamepadReader {
     }
 
     isolated deinit {
-        IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        if listening {
+            IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        }
         IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+    }
+
+    /// Off while another app (a game) is in front: Unbound isn't even woken by the pad.
+    /// Back on, the pad list is refreshed, since plugs and unplugs went unheard meanwhile.
+    func setListening(_ on: Bool) {
+        guard on != listening else { return }
+        listening = on
+        if on {
+            IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+            devices = Array((IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>) ?? [])
+            onDevicesChanged(devices.map(Self.name(of:)))
+        } else {
+            IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        }
     }
 
     private func added(_ device: IOHIDDevice) {

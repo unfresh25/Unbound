@@ -33,6 +33,23 @@ final class InputController {
         attach(GCController.current ?? GCController.controllers().first)
         hid.onDevicesChanged = { [weak self] names in self?.hidPadsChanged(names) }
         hid.onEvent = { [weak self] event in self?.hidEvent(event) }
+        observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setActive(false) }
+        })
+        observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setActive(true) }
+        })
+    }
+
+    /// While another app is in front, the HID pad isn't read at all and any held stick is let go,
+    /// so nothing stale fires when Unbound comes back.
+    private func setActive(_ active: Bool) {
+        hid.setListening(active)
+        stickTask?.cancel()
+        stickTask = nil
+        stick = StickRepeater()
+        hidStick = (0, 0)
+        hidHatAction = nil
     }
 
     // MARK: - Glyphs

@@ -762,6 +762,16 @@
         }
       }
     },
+    "Unbound se cerrará cuando termines de jugar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbound will close when you finish playing."
+          }
+        }
+      }
+    },
     "Ver archivos" : {
       "localizations" : {
         "en" : {

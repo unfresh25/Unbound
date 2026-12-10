@@ -141,3 +141,53 @@ struct RealSteamLibraryTests {
         #expect((reader.playtimeMinutes(appID: 5037200, owner: jv.ownerSteamID64) ?? 0) >= 260)
     }
 }
+
+extension SteamLibraryReaderTests {
+    /// A paused or queued download keeps its manifest bits and folder; it's not downloading (review #2).
+    @Test func pausedDownloadIsNotDownloading() throws {
+        let fake = try FakeSteamBottle()
+        try fake.addGame(2, name: "Paused", flags: 1542)
+        let downloading = fake.steamapps.appending(path: "downloading/2")
+        try FileManager.default.createDirectory(at: downloading, withIntermediateDirectories: true)
+        #expect(!(try reader(fake)).isDownloading())
+    }
+
+    @Test func leftoverDownloadFolderOfInstalledGameIsIgnored() throws {
+        let fake = try FakeSteamBottle()
+        try fake.addGame(1, name: "Installed", flags: 4)
+        let downloading = fake.steamapps.appending(path: "downloading")
+        try FileManager.default.createDirectory(at: downloading.appending(path: "1"), withIntermediateDirectories: true)
+        let r = try reader(fake)
+        #expect(!r.isDownloading())
+        try FileManager.default.createDirectory(at: downloading.appending(path: "99"), withIntermediateDirectories: true)
+        #expect(r.isDownloading())
+    }
+
+    /// One parse of localconfig.vdf per reload, not one per game (review #3).
+    @Test func readsAllPlaytimesAtOnce() throws {
+        let fake = try FakeSteamBottle()
+        let r = try reader(fake)
+        #expect(r.playtimes(owner: FakeSteamBottle.owner) == [:])
+        try fake.writeLocalConfig(playtimes: [5037200: 260, 570: 12])
+        #expect(r.playtimes(owner: FakeSteamBottle.owner) == [5037200: 260, 570: 12])
+        #expect(r.playtimes(owner: nil) == [:])
+    }
+
+    /// Only these files change the library; game logs and download chunks don't (review #3).
+    @Test func onlyManifestsAndLibraryFoldersCount() {
+        #expect(SteamLibraryReader.isLibraryFile("/p/steamapps/appmanifest_570.acf"))
+        #expect(SteamLibraryReader.isLibraryFile("/p/steamapps/libraryfolders.vdf"))
+        #expect(!SteamLibraryReader.isLibraryFile("/p/steamapps/common/Game/log.txt"))
+        #expect(!SteamLibraryReader.isLibraryFile("/p/steamapps/downloading/570/data.pak"))
+        #expect(!SteamLibraryReader.isLibraryFile("/p/steamapps/common/Game/appmanifest_1.acf"))
+    }
+
+    /// Half-made Steam bottles (quit during install) are found for cleanup; finished or other bottles aren't (review #7).
+    @Test func findsHalfMadeSteamBottles() throws {
+        let paths = AppPaths.temp()
+        let done = try FakeSteamBottle(paths: paths, id: "done")
+        let half = try FakeSteamBottle(paths: paths, id: "half", withSteam: false)
+        let other = Bottle(id: "other", name: "Juegos", createdAt: .now)
+        #expect(SteamWindowsInstall.unfinished(in: [done.bottle, half.bottle, other], paths: paths).map(\.id) == ["half"])
+    }
+}

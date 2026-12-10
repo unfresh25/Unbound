@@ -369,3 +369,16 @@ import Testing
         #expect(nav.page == nil)
     }
 }
+
+extension ConsoleNavigatorTests {
+    /// A game appearing ahead of a focused "Abrir Steam" card must not steal focus (review #5).
+    @Test func updateKeepsFocusOnSteamCard() {
+        var nav = navigator()
+        press(&nav, .right, .right, .right)
+        #expect(nav.homeFocus == .rail(3))
+        nav.update(rail: [.game("a"), .game("b"), .game("new"), .game("c"), .steam],
+                   grid: ["a", "b", "new", "c"], antiCheat: [], steamInstalled: true)
+        #expect(nav.homeFocus == .rail(4))
+        #expect(nav.focusedItemID == nil)
+    }
+}

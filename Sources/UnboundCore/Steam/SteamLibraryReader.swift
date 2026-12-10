@@ -18,6 +18,8 @@ public struct SteamLibraryReader: Sendable {
     /// Steam's `EAppState` bits that mean files are being fetched or written right now.
     static let busyFlags = 256 | 1024 | 524_288 | 1_048_576 | 2_097_152 | 4_194_304
     static let fullyInstalled = 4
+    /// Paused or queued: Steam keeps the busy bits and the `downloading` folder, but nothing moves.
+    static let updatePaused = 512
     static let steamID64Base: UInt64 = 76_561_197_960_265_728
 
     static let toolAppIDs: Set<Int> = [228980, 1070560, 1391110, 1628350, 1493710, 1826330, 2180100, 250820]
@@ -61,12 +63,20 @@ public struct SteamLibraryReader: Sendable {
         }
     }
 
+    /// Whether Steam is fetching or writing a game right now. A paused download doesn't count, nor does
+    /// a leftover `downloading/<appid>` folder of a game whose manifest says it's settled.
     public func isDownloading() -> Bool {
-        if manifests().contains(where: { $0.stateFlags & Self.busyFlags != 0 }) { return true }
+        let manifests = manifests()
+        if manifests.contains(where: Self.isActivelyUpdating) { return true }
+        let settled = Set(manifests.filter { !Self.isActivelyUpdating($0) }.map { String($0.appID) })
         return steamappsFolders().contains { folder in
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "downloading").path)) ?? []
-            return names.contains { !$0.hasPrefix(".") }
+            return names.contains { !$0.hasPrefix(".") && !settled.contains($0) }
         }
+    }
+
+    private static func isActivelyUpdating(_ app: SteamApp) -> Bool {
+        app.stateFlags & busyFlags != 0 && app.stateFlags & updatePaused == 0
     }
 
     public func playtimeMinutes(appID: Int, owner: UInt64?) -> Int? {
@@ -76,6 +86,29 @@ public struct SteamLibraryReader: Sendable {
               let app = root.object(at: ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps", String(appID)]),
               let minutes = app.string("Playtime") else { return nil }
         return Int(minutes)
+    }
+
+    /// Every game's playtime in minutes, from one read of `localconfig.vdf`.
+    public func playtimes(owner: UInt64?) -> [Int: Int] {
+        guard let file = localConfig(owner: owner),
+              let text = try? String(contentsOf: file, encoding: .utf8),
+              let apps = (try? VDF.parse(text))?.object(at: ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"])
+        else { return [:] }
+        var result: [Int: Int] = [:]
+        for entry in apps.entries {
+            guard let appID = Int(entry.key), case .object(let app) = entry.value,
+                  let minutes = app.string("Playtime").flatMap(Int.init) else { continue }
+            result[appID] = minutes
+        }
+        return result
+    }
+
+    /// Whether a changed file can change the library: a manifest or the list of library folders, right in `steamapps`.
+    public static func isLibraryFile(_ path: String) -> Bool {
+        let url = URL(fileURLWithPath: path)
+        guard url.deletingLastPathComponent().lastPathComponent == "steamapps" else { return false }
+        let name = url.lastPathComponent
+        return name == "libraryfolders.vdf" || (name.hasPrefix("appmanifest_") && name.hasSuffix(".acf"))
     }
 
     public func localConfigModified(owner: UInt64?) -> Date? {

@@ -57,3 +57,24 @@ import Testing
         #expect(tracker.panelVisible)
     }
 }
+
+extension PlayTrackerTests {
+    /// A second Play while a launch is still watched must not start another (review #1).
+    @Test func startIsIgnoredWhileALaunchIsWatched() {
+        var t = PlayTracker()
+        let t0 = Date(timeIntervalSince1970: 0)
+        let first = t.start(itemID: "a", at: t0)
+        #expect(first)
+        #expect(t.isWatching)
+        let second = t.start(itemID: "b", at: t0.addingTimeInterval(1))
+        #expect(!second)
+        #expect(t.phase == .opening(itemID: "a", since: t0))
+        _ = t.observe(gameRunning: true, at: t0.addingTimeInterval(2))
+        let whilePlaying = t.start(itemID: "a", at: t0.addingTimeInterval(3))
+        #expect(!whilePlaying)
+        _ = t.observe(gameRunning: false, at: t0.addingTimeInterval(4))
+        #expect(!t.isWatching)
+        let afterwards = t.start(itemID: "b", at: t0.addingTimeInterval(5))
+        #expect(afterwards)
+    }
+}

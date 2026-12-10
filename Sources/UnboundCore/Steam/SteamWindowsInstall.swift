@@ -31,6 +31,14 @@ public struct SteamWindowsInstall: Sendable, Equatable {
     }
 
     /// The most recently created bottle that contains `steam.exe`.
+    /// Bottles the Steam installer made but never finished (Unbound quit mid-install), to clean up.
+    public static func unfinished(in bottles: [Bottle], paths: AppPaths) -> [Bottle] {
+        bottles.filter { bottle in
+            bottle.name == SteamInstaller.bottleName
+                && !FileManager.default.fileExists(atPath: SteamWindowsInstall(bottle: bottle, prefix: paths.bottle(bottle.id)).steamExe.path)
+        }
+    }
+
     public static func locate(in bottles: [Bottle], paths: AppPaths) -> SteamWindowsInstall? {
         bottles
             .map { SteamWindowsInstall(bottle: $0, prefix: paths.bottle($0.id)) }
