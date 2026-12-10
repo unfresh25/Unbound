@@ -50,3 +50,17 @@ CrossOver arranca `steamwebhelper` con `--no-sandbox --in-process-gpu --disable-
 ## Decisión
 
 Viable. Steam de Windows y Just Volleyball (online, sin lag, sin D3DMetal) funcionan en Unbound. Quedan para más adelante Hollow Knight vía Steam de Mac y D3DMetal opcional.
+
+## Fase 2: verificaciones (2026-12-10)
+
+Prueba con Just Volleyball real, lanzado con `steam.exe -silent -applaunch 5037200` sobre un Steam abierto con el entorno de Unbound.
+
+| Pregunta | Resultado |
+|---|---|
+| ¿Se lee el entorno de un proceso de Wine? | ✅ `sysctl(KERN_PROCARGS2)` devuelve `WINEPREFIX`, `WINEMSYNC=1`, `DYLD_FALLBACK_LIBRARY_PATH`… del `steam.exe` y de los `steamwebhelper.exe`. Ojo: Wine reescribe el área de `argv`, así que `argc` no es fiable (dice 2 y el segundo "argumento" ya es una variable de entorno). Hay que tratar el bloque como una lista de cadenas: la ruta de Windows del ejecutable es la primera cadena tras el `exec`, y las variables son las cadenas `CLAVE=valor`. `scripts/procenv.swift` sirve para diagnosticarlo. |
+| ¿Se ve el juego como proceso? | ✅ A los ~10 s aparece `C:\Program Files (x86)\Steam\steamapps\common\just volleyball\volleyball.exe`, con el `WINEPREFIX` del bottle. Desapareció en menos de 1 s tras cerrar el juego. |
+| ¿Registro? | ✅ `RunningAppID` = `0x4cdc90` (5037200) con el juego abierto y `0x0` después. Funciona, pero cada consulta arranca un proceso de Wine. |
+| ¿Manifiesto? | `StateFlags` se queda en `4` mientras se juega (no marca "AppRunning"). No sirve como señal. |
+| ¿Cuándo escribe Steam los datos? | Al cerrar el juego, sin cerrar Steam: el manifiesto (`LastPlayed` = hora de cierre) 1 s después y `localconfig.vdf` (`Playtime` 260 → 270) entre 1 y 4 s después. |
+
+**Decisión:** la señal es la de procesos (`steamapps\common\<installdir>\` y el `WINEPREFIX` del bottle). Es barata y no arranca Wine. Las sesiones propias de Unbound se mantienen como dice el spec, aunque Steam escribe pronto. Al cerrarse el juego, la biblioteca se relee también unos 5 s después para recoger lo que escribe Steam.
