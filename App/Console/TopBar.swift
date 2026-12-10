@@ -8,14 +8,16 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 18) {
+            HStack(spacing: 4) {
                 ButtonGlyphView(glyph: model.input.glyph(for: .previousSection))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Color.consoleMute)
+                    .padding(.horizontal, 6)
                 ForEach(ConsoleSection.allCases, id: \.self) { section in
                     tab(section)
                 }
                 ButtonGlyphView(glyph: model.input.glyph(for: .nextSection))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Color.consoleMute)
+                    .padding(.horizontal, 6)
             }
             Spacer(minLength: 24)
             HStack(spacing: 14) {
@@ -24,20 +26,20 @@ struct TopBar: View {
                         .renderingMode(.template)
                         .resizable()
                         .frame(width: 20, height: 20)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(Color.consoleSoft)
                         .accessibilityLabel("Mando conectado")
                 }
                 TimelineView(.everyMinute) { context in
                     Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Color.consoleSoft)
                 }
             }
         }
         .padding(.leading, 84)
-        .padding(.trailing, 32)
-        .frame(height: 52)
+        .padding(.trailing, 26)
+        .frame(height: 56)
     }
 
     private func tab(_ section: ConsoleSection) -> some View {
@@ -46,15 +48,13 @@ struct TopBar: View {
             model.select(section)
         } label: {
             Text(section.title)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white.opacity(selected ? 1 : 0.55))
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background {
-                    if selected {
-                        Capsule().fill(.white.opacity(0.14))
-                            .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
-                    }
+                .font(.system(size: 13, weight: .semibold))
+                .tracking(0.13)
+                .foregroundStyle(selected ? Color.consoleInk : Color.consoleMute)
+                .padding(.horizontal, 14)
+                .frame(height: 28)
+                .overlay {
+                    if selected { Capsule().strokeBorder(Color.consoleInk, lineWidth: 1.5) }
                 }
                 .contentShape(Capsule())
         }

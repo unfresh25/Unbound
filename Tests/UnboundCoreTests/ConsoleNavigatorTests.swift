@@ -157,6 +157,24 @@ import Testing
         #expect(nav.section == .home)
     }
 
+    @Test func clickFocusesRailAndButtons() {
+        var nav = navigator()
+        nav.focusHome(.rail(2))
+        #expect(nav.homeFocus == .rail(2))
+        #expect(nav.focusedItemID == "c")
+        nav.focusHome(.more)
+        #expect(nav.homeFocus == .more)
+        #expect(nav.focusedItemID == "c")
+        nav.focusHome(.rail(3))
+        nav.focusHome(.play)
+        #expect(nav.homeFocus == .rail(3))
+        nav.focusHome(.rail(9))
+        #expect(nav.homeFocus == .rail(3))
+        press(&nav, .menu)
+        nav.focusHome(.rail(0))
+        #expect(nav.homeFocus == .rail(3))
+    }
+
     @Test func sectionsIgnoredWhilePageOrDialogOpen() {
         var nav = navigator()
         press(&nav, .options, .nextSection)

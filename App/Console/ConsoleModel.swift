@@ -107,6 +107,10 @@ final class ConsoleModel {
         navigator.select(section)
     }
 
+    func focusHome(_ target: HomeFocus) {
+        navigator.focusHome(target)
+    }
+
     func perform(_ command: ConsoleCommand) async {
         do {
             switch command {

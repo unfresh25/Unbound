@@ -7,18 +7,20 @@ struct HintBar: View {
     @Environment(ConsoleModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 24) {
             ForEach(Array(hints(for: model.navigator).enumerated()), id: \.offset) { _, hint in
                 HStack(spacing: 7) {
                     ButtonGlyphView(glyph: model.input.glyph(for: hint.action))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.consoleInk)
                     Text(hint.label)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .textCase(.uppercase)
+                        .font(.system(size: 12, weight: .semibold))
+                        .tracking(0.6)
+                        .foregroundStyle(Color.consoleSoft)
                 }
             }
         }
-        .frame(height: 44)
+        .frame(height: 52)
     }
 
     private struct Hint {

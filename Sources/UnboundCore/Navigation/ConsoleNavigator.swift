@@ -74,6 +74,22 @@ public struct ConsoleNavigator: Sendable, Equatable {
         page = nil
     }
 
+    /// A click on Home. The buttons only take focus while a game is focused in the rail.
+    public mutating func focusHome(_ target: HomeFocus) {
+        guard page == nil, dialog == nil else { return }
+        switch target {
+        case .rail(let i):
+            guard rail.indices.contains(i) else { return }
+            section = .home
+            railIndex = i
+            onButtons = false
+        case .play, .more:
+            guard section == .home, railGame(railIndex) != nil else { return }
+            onButtons = true
+            onMore = target == .more
+        }
+    }
+
     /// A click on a tab. Like LB/RB, it does nothing while a page or dialog is open.
     public mutating func select(_ newSection: ConsoleSection) {
         guard page == nil, dialog == nil else { return }

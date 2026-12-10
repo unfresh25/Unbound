@@ -15,8 +15,7 @@ struct ConsoleRootView: View {
         .overlay(alignment: .top) { TopBar() }
         .overlay(alignment: .bottomTrailing) {
             HintBar()
-                .padding(.trailing, 32)
-                .padding(.bottom, 20)
+                .padding(.trailing, 26)
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
@@ -34,14 +33,29 @@ struct ConsoleRootView: View {
 
     @ViewBuilder
     private var section: some View {
-        // Home, Games and Add replace this as they're built.
-        Text(model.navigator.section.title)
-            .font(.system(size: 20, weight: .medium))
-            .foregroundStyle(.white.opacity(0.35))
+        switch model.navigator.section {
+        case .home:
+            HomeView()
+        case .games, .add:
+            // Games and Add arrive with the next screens.
+            Text(model.navigator.section.title)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(Color.consoleMute)
+        }
     }
 }
 
 extension Color {
     /// #0A0B0E, the console's ground.
     static let consoleBackground = Color(red: 10 / 255, green: 11 / 255, blue: 14 / 255)
+    /// #F4F5F7, primary text and the focus ring.
+    static let consoleInk = Color(red: 244 / 255, green: 245 / 255, blue: 247 / 255)
+    /// #D8DBE0, secondary text.
+    static let consoleSoft = Color(red: 216 / 255, green: 219 / 255, blue: 224 / 255)
+    /// #A3A8B1, labels and inactive tabs.
+    static let consoleMute = Color(red: 163 / 255, green: 168 / 255, blue: 177 / 255)
+    /// White at 14 %, the 0.5 pt edges.
+    static let consoleLine = Color.white.opacity(0.14)
+    /// #FFCF70, the anti-cheat warning.
+    static let consoleWarning = Color(red: 1, green: 207 / 255, blue: 112 / 255)
 }
