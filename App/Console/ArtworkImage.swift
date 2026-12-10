@@ -46,7 +46,7 @@ extension ArtworkImage where Fallback == Color {
     }
 }
 
-nonisolated private enum ArtworkDecoder {
+nonisolated enum ArtworkDecoder {
     /// Downsamples to the size the screen uses and forces the decode here, so the main thread
     /// only ever receives a ready bitmap.
     @concurrent

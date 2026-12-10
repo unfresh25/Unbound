@@ -16,32 +16,35 @@ struct AntiCheatWarning: View {
 
 // MARK: - Figures
 
-/// Playtime, last played and size on disk, as in the mockup: big number, small unit.
+/// Playtime, size on disk and last played, as in the game page mockup: big number, small unit.
 struct GameStats: View {
     let item: LibraryItem
 
     var body: some View {
-        HStack(alignment: .top, spacing: 34) {
-            stat("Tiempo jugado", StatFormat.playtime(item.playtimeMinutes))
-            stat("Última vez", StatFormat.lastPlayed(item.lastPlayed))
+        HStack(alignment: .top, spacing: 46) {
+            stat("Jugado", StatFormat.playtime(item.playtimeMinutes))
             stat("En disco", StatFormat.size(item.sizeOnDisk))
+            stat("Última vez", StatFormat.lastPlayed(item.lastPlayed))
         }
     }
 
     private func stat(_ title: LocalizedStringKey, _ parts: [StatFormat.Part]) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .textCase(.uppercase)
-                .font(.system(size: 11, weight: .bold))
-                .tracking(0.66)
+                .font(.system(size: 10.5, weight: .bold))
+                .tracking(0.74)
                 .foregroundStyle(Color.consoleMute)
             parts.reduce(Text(verbatim: "")) { text, part in
                 text
-                    + Text(verbatim: part.value).font(.system(size: 20, weight: .bold)).foregroundColor(.consoleInk)
-                    + Text(verbatim: part.unit.map { "\u{2009}\($0) " } ?? "").font(.system(size: 12, weight: .bold)).foregroundColor(.consoleSoft)
+                    + Text(verbatim: part.value).font(.system(size: 30, weight: .heavy)).foregroundColor(.consoleInk)
+                    + Text(verbatim: part.unit.map { "\u{2009}\($0)\u{2009}" } ?? "").font(.system(size: 13, weight: .heavy)).foregroundColor(.consoleInk)
             }
+            .tracking(-0.3)
             .monospacedDigit()
+            .lineLimit(1)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -62,12 +65,18 @@ enum StatFormat {
         return parts
     }
 
+    /// How long ago, as a number and its unit ("3" "días"); the label above already says "Última vez".
     static func lastPlayed(_ date: Date?, now: Date = .now) -> [Part] {
         guard let date else { return dash }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        formatter.unitsStyle = .short
-        return [Part(value: formatter.localizedString(for: date, relativeTo: now))]
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 1
+        formatter.allowedUnits = [.year, .month, .weekOfMonth, .day, .hour, .minute]
+        guard let text = formatter.string(from: max(now.timeIntervalSince(date), 60)) else { return dash }
+        guard let space = text.firstIndex(where: \.isWhitespace), text[..<space].allSatisfy(\.isNumber) else {
+            return [Part(value: text)]
+        }
+        return [Part(value: String(text[..<space]), unit: String(text[text.index(after: space)...]))]
     }
 
     /// Binary units, like Steam, so both apps show the same figure.

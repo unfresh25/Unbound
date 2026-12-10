@@ -22,6 +22,7 @@ const ICONS = {
   "icon-download": "Download01Icon",
   "icon-close": "Cancel01Icon",
   "icon-quit": "Logout01Icon",
+  "icon-lock": "SquareLock02Icon",
 };
 
 const [packageDir, catalog] = process.argv.slice(2);
