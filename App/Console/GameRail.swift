@@ -8,7 +8,7 @@ import UnboundCore
 struct GameRail: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var secondaryClicks = SecondaryClicks()
+    @State private var targets = SecondaryClickTargets()
 
     static let tile = CGSize(width: 104, height: 156)
     static let focusedTile = CGSize(width: 132, height: 198)
@@ -16,6 +16,8 @@ struct GameRail: View {
     static let leading: CGFloat = 34
     static let cornerRadius: CGFloat = 6
     static let focusCurve = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
+    /// The rail's own space: it stays put while the row slides inside it.
+    private nonisolated static let space = "GameRail"
 
     var body: some View {
         let nav = model.navigator
@@ -24,18 +26,21 @@ struct GameRail: View {
         // The ring follows where the controller acts; behind a page or a dialog it steps aside.
         let ringed = nav.page == nil && nav.dialog == nil
 
-        HStack(alignment: .bottom, spacing: Self.spacing) {
-            ForEach(Array(games.enumerated()), id: \.element) { i, id in
-                if let item = model.item(id) {
-                    tile(item, index: i, focused: i == index, ringed: ringed)
+        ZStack(alignment: .bottomLeading) {
+            HStack(alignment: .bottom, spacing: Self.spacing) {
+                ForEach(Array(games.enumerated()), id: \.element) { i, id in
+                    if let item = model.item(id) {
+                        tile(item, index: i, focused: i == index, ringed: ringed)
+                    }
                 }
             }
+            .fixedSize()
+            .offset(x: Self.leading - Self.shift(for: index))
+            .animation(reduceMotion ? nil : Self.focusCurve, value: index)
         }
-        .fixedSize()
-        .offset(x: Self.leading - Self.shift(for: index))
-        .animation(reduceMotion ? nil : Self.focusCurve, value: index)
-        .onAppear { secondaryClicks.start(openPage) }
-        .onDisappear { secondaryClicks.stop() }
+        .coordinateSpace(.named(Self.space))
+        .background { SecondaryClickCatcher(targets: targets) }
+        .onAppear { targets.open = openPage }
     }
 
     /// How far the row slides left so the cover at `index` sits second, with 45 % of the one
@@ -68,25 +73,25 @@ struct GameRail: View {
                 model.handle(.confirm)
             })
             .simultaneousGesture(TapGesture().onEnded { model.focusRail(index) })
-            .onHover { inside in
-                if inside {
-                    secondaryClicks.hovered = index
-                } else if secondaryClicks.hovered == index {
-                    secondaryClicks.hovered = nil
-                }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in
+                targets.frames[item.id] = frame
             }
+            .onDisappear { targets.frames[item.id] = nil }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(focused ? .isSelected : [])
-            .accessibilityAction(named: Text("Detalles")) { openPage(index) }
+            .accessibilityAction(named: Text("Detalles")) { openPage(item.id) }
     }
 
-    /// A secondary click does what Y does: focus the cover and open its page.
-    private func openPage(_ index: Int) {
+    /// A secondary click does what Y does: focus the cover and open its page. False when Home
+    /// isn't the one listening (a page or dialog is open) or the game has left the row.
+    @discardableResult
+    private func openPage(_ id: String) -> Bool {
         let nav = model.navigator
-        guard nav.page == nil, nav.dialog == nil else { return }
+        guard nav.page == nil, nav.dialog == nil, let index = nav.homeGames.firstIndex(of: id) else { return false }
         model.focusRail(index)
         model.handle(.options)
+        return true
     }
 }
 
@@ -112,26 +117,83 @@ private struct StoreLabel: View {
     }
 }
 
-/// Right clicks and control-clicks on a cover. SwiftUI's tap gestures don't tell them apart from
-/// a plain click, so a local monitor catches them while the pointer is over a cover.
-private final class SecondaryClicks {
-    /// The cover under the pointer, if any.
-    var hovered: Int?
-    private var monitor: Any?
+/// Where each cover is, by game id, in the rail's own space, and what a secondary click on one does.
+private final class SecondaryClickTargets {
+    var frames: [String: CGRect] = [:]
+    /// Opens the game's page; false when it didn't (and the click should go on as usual).
+    var open: (String) -> Bool = { _ in false }
 
-    func start(_ action: @escaping (Int) -> Void) {
-        stop()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
-            let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
-            guard secondary, let index = self?.hovered else { return event }
-            action(index)
-            return nil
-        }
+    func game(at point: CGPoint) -> String? {
+        frames.first { $0.value.contains(point) }?.key
+    }
+}
+
+/// Right clicks and control-clicks on a cover, which SwiftUI's tap gestures don't tell apart from
+/// a plain click. An invisible view the size of the rail watches the console window's clicks and
+/// finds the cover under the click itself, so a row that slid under a still pointer can't fool it.
+private struct SecondaryClickCatcher: NSViewRepresentable {
+    let targets: SecondaryClickTargets
+
+    func makeNSView(context: Context) -> CatcherView {
+        CatcherView(targets: targets)
     }
 
-    func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+    func updateNSView(_ view: CatcherView, context: Context) {
+        view.targets = targets
+    }
+
+    static func dismantleNSView(_ view: CatcherView, coordinator: ()) {
+        view.stopWatching()
+    }
+
+    final class CatcherView: NSView {
+        var targets: SecondaryClickTargets
+        private var monitor: Any?
+
+        init(targets: SecondaryClickTargets) {
+            self.targets = targets
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+        // Top-left origin, like SwiftUI, so the covers' frames compare directly.
+        override var isFlipped: Bool { true }
+
+        // Only watches; every click still lands on the covers.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { stopWatching() } else { startWatching() }
+        }
+
+        private func startWatching() {
+            stopWatching()
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
+                guard let self else { return event }
+                return handle(event) ? nil : event
+            }
+        }
+
+        func stopWatching() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        isolated deinit {
+            stopWatching()
+        }
+
+        /// True when the click was a secondary click on a cover in this window and opened its page.
+        private func handle(_ event: NSEvent) -> Bool {
+            let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
+            guard secondary, let window, event.window === window else { return false }
+            let point = convert(event.locationInWindow, from: nil)
+            guard bounds.contains(point), let id = targets.game(at: point) else { return false }
+            return targets.open(id)
+        }
     }
 }
 
