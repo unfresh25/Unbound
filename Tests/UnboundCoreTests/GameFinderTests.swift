@@ -33,6 +33,22 @@ import Testing
                                       folder: "Games/Overcooked 2", arguments: ["-popupwindow"], gogID: "1")))
     }
 
+    @Test func gogsSupportCopyOfTheInfoIsIgnored() throws {
+        let c = try Fixtures.tempDir()
+        // GOG also leaves the info, alone, in its support folder; it was found first on the real bottle.
+        try put(c, "ProgramData/GOG.com/supportInstaller/7/goggame-7.info",
+                text: info(id: "7", root: "7", name: "The Last Spell", path: "The Last Spell.exe"))
+        try put(c, "Games/The Last Spell/The Last Spell.exe")
+        try put(c, "Games/The Last Spell/goggame-7.info",
+                text: info(id: "7", root: "7", name: "The Last Spell", path: "The Last Spell.exe"))
+        guard case .gog(let game) = GameFinder.find(in: c, before: []) else {
+            Issue.record("expected the GOG game")
+            return
+        }
+        #expect(game.exe == "Games/The Last Spell/The Last Spell.exe")
+        #expect(game.folder == "Games/The Last Spell")
+    }
+
     @Test func aSubfolderPathInGogInfoKeepsTheGameFolder() throws {
         let c = try Fixtures.tempDir()
         try put(c, #"GOG Games/X/bin/x64/x.exe"#)

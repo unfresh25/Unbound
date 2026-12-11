@@ -92,7 +92,8 @@ public enum GameFinder {
         var playTasks: [Task]?
     }
 
-    /// The base game's info (a DLC's names another game as its root) and its primary task.
+    /// The base game's info (a DLC's names another game as its root) and its primary task, when
+    /// that program is there.
     private static func gogGame(at path: String, in driveC: URL) -> GOGGame? {
         guard let data = try? Data(contentsOf: driveC.appending(path: path)),
               let info = try? JSONDecoder().decode(Info.self, from: data),
@@ -102,6 +103,8 @@ public enum GameFinder {
         let folder = (path as NSString).deletingLastPathComponent
         let exe = ([folder] + taskPath.split(whereSeparator: { $0 == "\\" || $0 == "/" }).map(String.init))
             .filter { !$0.isEmpty }.joined(separator: "/")
+        // GOG also leaves a lone copy of the info in its support folder: only the one beside the game counts.
+        guard FileManager.default.fileExists(atPath: driveC.appending(path: exe).path) else { return nil }
         let arguments = task.arguments.map { $0.split(separator: " ").map(String.init) } ?? []
         return GOGGame(name: info.name, exe: exe, folder: folder, arguments: arguments, gogID: info.gameId)
     }
