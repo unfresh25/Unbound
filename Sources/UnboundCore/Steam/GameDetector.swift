@@ -25,9 +25,11 @@ public enum GameDetector {
         let parts = folder.lowercased().split(separator: "/").joined(separator: "\\")
         let needles = ["\\" + parts + "\\", "/" + parts.replacingOccurrences(of: "\\", with: "/") + "/"]
         return processes.contains { p in
-            guard belongs(p, to: prefix), let first = p.arguments.first?.lowercased(),
-                  needles.contains(where: first.contains) else { return false }
-            let name = first.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? first
+            // The program can be the first argument or follow Wine's own loader.
+            guard belongs(p, to: prefix),
+                  let program = p.arguments.lazy.map({ $0.lowercased() }).first(where: { arg in needles.contains(where: arg.contains) })
+            else { return false }
+            let name = program.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? program
             return !crashReporterParts.contains { name.contains($0) }
         }
     }

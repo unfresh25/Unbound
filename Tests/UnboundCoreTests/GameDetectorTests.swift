@@ -213,6 +213,13 @@ extension GameDetectorTests {
                                         in: [process([#"C:\windows\system32\services.exe"#], prefix: prefix.path)]))
     }
 
+    @Test func aWindowsGameStartedThroughWinesLoaderCounts() {
+        let snap = [process(["/Users/u/Library/Application Support/Unbound/Runtimes/wine/bin/wine",
+                             "/Users/u/Library/Application Support/Unbound/Bottles/b1/drive_c/Games/The Last Spell/The Last Spell.exe"],
+                            prefix: prefix.path)]
+        #expect(GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix, in: snap))
+    }
+
     @Test func aWindowsGamesCrashReporterDoesNotCount() {
         let snap = [process([#"C:\Games\The Last Spell\UnityCrashHandler64.exe"#, "--attach"], prefix: prefix.path)]
         #expect(!GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix, in: snap))
