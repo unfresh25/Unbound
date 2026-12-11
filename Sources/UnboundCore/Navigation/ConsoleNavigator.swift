@@ -1,6 +1,6 @@
 /// Where the focus is in the console UI, and how each action moves it.
 /// There is always exactly one focused element: the dialog's option, the page's control,
-/// or the screen's own focus (a cover in Home's row or in the Library grid).
+/// or the screen's own focus (a cover in Home's row, or Steam or a cover in the Library).
 public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var screen: ConsoleScreen = .home
     public private(set) var tabs: [HomeTab] = []
@@ -9,6 +9,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var library: [String] = []
     public private(set) var libraryIndex = 0
     public private(set) var libraryColumns = 1
+    /// In the Library, focus is on the Steam cover above the games (always, when there are none).
+    public private(set) var libraryStoreFocused = false
     public private(set) var page: OpenPage?
     public private(set) var dialog: Dialog?
     public private(set) var steamInstalled = true
@@ -31,7 +33,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         if let page { return page.itemID }
         switch screen {
         case .home: return homeGame
-        case .library: return libraryGame
+        case .library: return libraryStoreFocused ? nil : libraryGame
         }
     }
 
@@ -55,16 +57,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
         if let id = page?.itemID, !library.contains(id), !tabs.contains(where: { $0.games.contains(id) }) {
             page = nil
         }
-        if var dialog, dialog.kind == .menu {
-            // Keep the option, or its Steam counterpart; never slide onto another one (it could be Quit).
-            let focused: DialogOption = switch dialog.options[dialog.focused] {
-            case .openSteam, .installSteam: steamInstalled ? .openSteam : .installSteam
-            case let option: option
-            }
-            dialog.options = options(for: .menu)
-            dialog.focused = dialog.options.firstIndex(of: focused) ?? 0
-            self.dialog = dialog
-        }
+        if library.isEmpty { libraryStoreFocused = true }
+        // Steam's menu has nothing to open or close once Steam is gone.
+        if dialog?.kind == .storeOptions, !steamInstalled { dialog = nil }
     }
 
     /// Which of the open page's achievements are unlocked, in display order; nil (or none) when
@@ -120,6 +115,13 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public mutating func focusLibrary(_ index: Int) {
         guard isScreenFocused(.library), library.indices.contains(index) else { return }
         libraryIndex = index
+        libraryStoreFocused = false
+    }
+
+    /// A click on the Steam cover in the Library.
+    public mutating func focusStore() {
+        guard isScreenFocused(.library) else { return }
+        libraryStoreFocused = true
     }
 
     /// A click on a control of the open game page's current tab.
@@ -144,7 +146,11 @@ public struct ConsoleNavigator: Sendable, Equatable {
     }
 
     public mutating func present(_ kind: DialogKind) {
-        dialog = Dialog(kind: kind, options: options(for: kind))
+        let options = options(for: kind)
+        // The menu offers the other place: the Library from Home, Home from anywhere else.
+        let suggested: DialogOption = screen == .home && page == nil ? .library : .home
+        let focused = kind == .menu ? options.firstIndex(of: suggested) ?? 0 : 0
+        dialog = Dialog(kind: kind, options: options, focused: focused)
     }
 
     public mutating func dismissDialog() {
@@ -188,12 +194,13 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private func options(for kind: DialogKind) -> [DialogOption] {
         switch kind {
-        case .menu: steamInstalled ? [.library, .openSteam, .closeSteam, .quit] : [.library, .installSteam, .quit]
+        case .menu: [.home, .library, .quit]
         case .antiCheat: [.playAnyway, .cancel]
         case .opening: [.back]
         case .openFailed: [.openSteam, .back]
         case .foreignSteam: [.restartSteam, .playAnyway]
         case .closeSteamWhileDownloading: [.closeAnyway, .cancel]
+        case .storeOptions: [.openSteam, .closeSteam]
         }
     }
 
@@ -209,11 +216,17 @@ public struct ConsoleNavigator: Sendable, Equatable {
         page = OpenPage(itemID: id)
     }
 
-    /// Opens the Library on the game focused now, if it is there.
+    /// Opens the Library on the game focused now, if it is there; on Steam when there are no games.
     private mutating func openLibrary() {
         libraryIndex = focusedItemID.flatMap { library.firstIndex(of: $0) } ?? 0
+        libraryStoreFocused = library.isEmpty
         page = nil
         screen = .library
+    }
+
+    private mutating func openHome() {
+        page = nil
+        screen = .home
     }
 
     private mutating func moveTab(by delta: Int) {
@@ -244,12 +257,18 @@ public struct ConsoleNavigator: Sendable, Equatable {
             screen = .home
             return nil
         }
+        if libraryStoreFocused { return handleStore(action) }
         guard !library.isEmpty else { return nil }
         let column = libraryIndex % libraryColumns
         switch action {
         case .left: if column > 0 { libraryIndex -= 1 }
         case .right: if column < libraryColumns - 1, libraryIndex + 1 < library.count { libraryIndex += 1 }
-        case .up: if libraryIndex - libraryColumns >= 0 { libraryIndex -= libraryColumns }
+        case .up:
+            if libraryIndex - libraryColumns >= 0 {
+                libraryIndex -= libraryColumns
+            } else {
+                libraryStoreFocused = true  // the first row sits under Steam
+            }
         case .down:
             if libraryIndex + libraryColumns < library.count {
                 libraryIndex += libraryColumns
@@ -258,6 +277,22 @@ public struct ConsoleNavigator: Sendable, Equatable {
             }
         case .confirm: return play(library[libraryIndex])
         case .options: openPage(library[libraryIndex])
+        default: break
+        }
+        return nil
+    }
+
+    /// The Steam cover: open it (or install it), its small menu, or down to the first game.
+    private mutating func handleStore(_ action: ConsoleAction) -> ConsoleCommand? {
+        switch action {
+        case .down:
+            guard !library.isEmpty else { return nil }
+            libraryStoreFocused = false
+            libraryIndex = 0
+        case .confirm:
+            return steamInstalled ? .openSteam : .installSteam
+        case .options:
+            if steamInstalled { present(.storeOptions) }
         default: break
         }
         return nil
@@ -292,18 +327,27 @@ public struct ConsoleNavigator: Sendable, Equatable {
             self.dialog = nil
             return .dismissOpening
         }
+        // The menu's buttons sit in a row; every other dialog stacks its options.
+        let horizontal = dialog.kind == .menu
         switch action {
-        case .up: dialog.focused = max(dialog.focused - 1, 0)
-        case .down: dialog.focused = min(dialog.focused + 1, dialog.options.count - 1)
+        case .up where !horizontal, .left where horizontal:
+            dialog.focused = max(dialog.focused - 1, 0)
+        case .down where !horizontal, .right where horizontal:
+            dialog.focused = min(dialog.focused + 1, dialog.options.count - 1)
         case .back:
             self.dialog = nil
             return nil
         case .confirm:
             self.dialog = nil
             let option = dialog.options[dialog.focused]
-            if option == .library {
+            switch option {
+            case .library:
                 openLibrary()
                 return nil
+            case .home:
+                openHome()
+                return nil
+            default: break
             }
             return command(for: option, in: dialog.kind)
         default: break
@@ -315,7 +359,6 @@ public struct ConsoleNavigator: Sendable, Equatable {
     private func command(for option: DialogOption, in kind: DialogKind) -> ConsoleCommand? {
         switch (option, kind) {
         case (.openSteam, _): .openSteam
-        case (.installSteam, _): .installSteam
         case (.closeSteam, _), (.closeAnyway, _): .closeSteam
         case (.quit, _): .quit
         case (.playAnyway, .antiCheat(let id)), (.playAnyway, .foreignSteam(let id)): .forcePlay(id)

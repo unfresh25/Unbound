@@ -25,10 +25,10 @@ import Testing
         return last
     }
 
-    /// "+" then the menu's first option, Biblioteca.
+    /// "+" from Home, which opens on Biblioteca, then confirm.
     func openLibrary(_ nav: inout ConsoleNavigator) {
         press(&nav, .menu)
-        #expect(nav.dialog?.options.first == .library)
+        #expect(nav.dialog.map { $0.options[$0.focused] } == .library)
         #expect(nav.handle(.confirm) == nil)
     }
 
@@ -168,46 +168,94 @@ import Testing
 
     // MARK: - Menu and library
 
-    @Test func menuHasLibrary() {
+    @Test func menuIsHomeLibraryQuit() {
         var nav = navigator()
         press(&nav, .menu)
         #expect(nav.dialog?.kind == .menu)
-        #expect(nav.dialog?.options == [.library, .openSteam, .closeSteam, .quit])
-        #expect(press(&nav, .down, .confirm) == .openSteam)
-        #expect(press(&nav, .menu, .down, .down, .confirm) == .closeSteam)
-        #expect(press(&nav, .menu, .down, .down, .down, .confirm) == .quit)
+        #expect(nav.dialog?.options == [.home, .library, .quit])
+        #expect(nav.dialog?.focused == 1)  // from Home it offers the Library
+        press(&nav, .up, .down)
+        #expect(nav.dialog?.focused == 1)  // vertical moves do nothing
+        press(&nav, .right, .right)
+        #expect(nav.dialog?.focused == 2)
+        #expect(nav.handle(.confirm) == .quit)
 
-        var missing = navigator(steamInstalled: false, tabs: [HomeTab(genre: nil, games: [])], library: [])
+        var missing = navigator(steamInstalled: false)
         press(&missing, .menu)
-        #expect(missing.dialog?.options == [.library, .installSteam, .quit])
-        #expect(press(&missing, .down, .confirm) == .installSteam)
-        #expect(missing.dialog == nil)
+        #expect(missing.dialog?.options == [.home, .library, .quit])
     }
 
-    @Test func openMenuFollowsSteamInstall() {
-        var nav = navigator(steamInstalled: false)
-        press(&nav, .menu, .down, .down)
-        #expect(nav.dialog?.options[nav.dialog!.focused] == .quit)
-        nav.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: true)
-        #expect(nav.dialog?.options == [.library, .openSteam, .closeSteam, .quit])
-        #expect(nav.dialog?.options[nav.dialog!.focused] == .quit)
-    }
-
-    @Test func openMenuNeverLandsOnQuitWhenSteamGoes() {
+    @Test func menuHomeClosesPageAndLeavesLibrary() {
         var nav = navigator()
-        press(&nav, .menu, .down, .down)
-        #expect(nav.dialog?.options[nav.dialog!.focused] == .closeSteam)
-        nav.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: false)
-        #expect(nav.dialog?.options == [.library, .installSteam, .quit])
-        #expect(nav.dialog?.options[nav.dialog!.focused] == .library)
+        openLibrary(&nav)
+        press(&nav, .right, .menu)
+        #expect(nav.dialog?.focused == 0)  // away from Home it offers Home
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.screen == .home && nav.focusedItemID == "a")
 
-        var opening = navigator()
-        press(&opening, .menu, .down)
-        #expect(opening.dialog?.options[opening.dialog!.focused] == .openSteam)
-        opening.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: false)
-        #expect(opening.dialog?.options[opening.dialog!.focused] == .installSteam)
-        opening.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: true)
-        #expect(opening.dialog?.options[opening.dialog!.focused] == .openSteam)
+        var page = pageNavigator()
+        press(&page, .menu)
+        #expect(page.dialog?.focused == 0)
+        press(&page, .confirm)
+        #expect(page.page == nil && page.screen == .home)
+    }
+
+    @Test func storeTileSitsAboveTheGrid() {
+        var nav = navigator()
+        openLibrary(&nav)
+        press(&nav, .right, .up)
+        #expect(nav.libraryStoreFocused && nav.focusedItemID == nil)
+        #expect(nav.handle(.confirm) == .openSteam)
+        press(&nav, .left, .right, .up)
+        #expect(nav.libraryStoreFocused)
+        press(&nav, .down)
+        #expect(!nav.libraryStoreFocused && nav.focusedItemID == "a")
+        press(&nav, .up, .back)
+        #expect(nav.screen == .home)
+    }
+
+    @Test func storeOptionsOpenAndCloseSteam() {
+        var nav = navigator()
+        openLibrary(&nav)
+        press(&nav, .up, .options)
+        #expect(nav.dialog?.kind == .storeOptions && nav.dialog?.options == [.openSteam, .closeSteam])
+        #expect(press(&nav, .down, .confirm) == .closeSteam)
+        #expect(nav.dialog == nil && nav.libraryStoreFocused)
+        press(&nav, .options, .back)
+        #expect(nav.dialog == nil && nav.libraryStoreFocused)
+    }
+
+    @Test func storeWithoutSteamInstallsIt() {
+        var nav = navigator(steamInstalled: false, tabs: [HomeTab(genre: nil, games: [])], library: [])
+        openLibrary(&nav)
+        #expect(nav.libraryStoreFocused)  // empty Library: focus is on Steam
+        press(&nav, .options)
+        #expect(nav.dialog == nil)  // nothing to open or close yet
+        #expect(nav.handle(.confirm) == .installSteam)
+    }
+
+    @Test func storeFocusSurvivesUpdates() {
+        var nav = navigator()
+        openLibrary(&nav)
+        nav.update(tabs: Self.tabs, library: [], antiCheat: [], steamInstalled: true)
+        #expect(nav.libraryStoreFocused && nav.focusedItemID == nil)
+
+        var open = navigator()
+        openLibrary(&open)
+        press(&open, .up, .options)
+        open.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: false)
+        #expect(open.dialog == nil)  // Steam's menu closes when Steam goes
+    }
+
+    @Test func clickFocusesStore() {
+        var nav = navigator()
+        nav.focusStore()
+        #expect(!nav.libraryStoreFocused)  // only on the Library
+        openLibrary(&nav)
+        nav.focusStore()
+        #expect(nav.libraryStoreFocused)
+        nav.focusLibrary(1)
+        #expect(!nav.libraryStoreFocused && nav.focusedItemID == "b")
     }
 
     @Test func libraryOptionOpensLibraryAndBackReturns() {
@@ -269,19 +317,22 @@ import Testing
         #expect(nav.libraryIndex == 6)  // last row is shorter: land on its last item
         press(&nav, .up, .right, .right)
         #expect(nav.libraryIndex == 5)  // end of the row: doesn't wrap to the next one
-        press(&nav, .up, .up, .up)
+        press(&nav, .up)
         #expect(nav.libraryIndex == 2)
         press(&nav, .left, .left, .left)
         #expect(nav.libraryIndex == 0)
+        press(&nav, .up)
+        #expect(nav.libraryStoreFocused)  // above the first row is Steam
     }
 
     @Test func emptyLibraryIsSafe() {
         var nav = navigator(library: [])
         openLibrary(&nav)
-        press(&nav, .right, .down, .options)
-        #expect(nav.handle(.confirm) == nil)
+        press(&nav, .right, .down, .up, .left)
+        #expect(nav.libraryStoreFocused)
         #expect(nav.focusedItemID == nil)
         #expect(nav.page == nil)
+        #expect(nav.handle(.confirm) == .openSteam)
     }
 
     @Test func updateKeepsLibraryFocusOnSameItem() {
@@ -369,7 +420,7 @@ import Testing
         nav.focusRail(0)
         #expect(nav.tabIndex == 2 && nav.railIndex == 1)
 
-        press(&nav, .up, .confirm)  // the menu's Biblioteca
+        press(&nav, .confirm)  // the menu opens on Biblioteca
         #expect(nav.screen == .library)
         nav.focusLibrary(0)
         #expect(nav.focusedItemID == "a")
@@ -406,17 +457,11 @@ import Testing
 
     @Test func libraryFromPageMenuClosesPage() {
         var nav = pageNavigator()
-        press(&nav, .menu)
+        press(&nav, .menu, .right)
         #expect(nav.handle(.confirm) == nil)
         #expect(nav.page == nil)
         #expect(nav.screen == .library)
         #expect(nav.focusedItemID == "a")
-    }
-
-    @Test func steamOptionsFromPageMenuBehaveAsFromHome() {
-        var nav = pageNavigator()
-        #expect(press(&nav, .menu, .down, .confirm) == .openSteam)
-        #expect(nav.page != nil)
     }
 
     @Test func pageOpensOnPlayButtonInPlayTab() {
@@ -696,17 +741,19 @@ import Testing
         nav.focusDialog(1)
         #expect(nav.dialog == nil)
         press(&nav, .menu)
+        nav.focusDialog(2)
+        #expect(nav.dialog?.focused == 2)
         nav.focusDialog(3)
-        #expect(nav.dialog?.focused == 3)
-        nav.focusDialog(4)
-        #expect(nav.dialog?.focused == 3)
+        #expect(nav.dialog?.focused == 2)
         #expect(press(&nav, .confirm) == .quit)
     }
 
     @Test func dialogFocusClampsAndBackCloses() {
         var nav = navigator()
-        press(&nav, .menu, .up, .down, .down, .down, .down, .down)
-        #expect(nav.dialog?.focused == 3)
+        press(&nav, .menu, .left, .left, .left)
+        #expect(nav.dialog?.focused == 0)
+        press(&nav, .right, .right, .right, .right, .right)
+        #expect(nav.dialog?.focused == 2)
         press(&nav, .back)
         #expect(nav.dialog == nil)
     }

@@ -110,6 +110,8 @@ struct DialogView: View {
         case .closeSteamWhileDownloading:
             Copy(title: String(localized: "Steam está descargando"),
                  message: String(localized: "Si lo cierras ahora, la descarga se pausará."))
+        case .storeOptions:
+            Copy(title: "Steam", message: nil)
         }
     }
 
@@ -117,7 +119,6 @@ struct DialogView: View {
         switch option {
         case .library: .iconLibrary
         case .openSteam: .iconPlay
-        case .installSteam: .iconDownload
         case .closeSteam: .iconClose
         case .quit: .iconQuit
         default: nil
@@ -126,9 +127,9 @@ struct DialogView: View {
 
     private func label(for option: DialogOption) -> LocalizedStringKey {
         switch option {
+        case .home: "Inicio"
         case .library: "Biblioteca"
         case .openSteam: "Abrir Steam"
-        case .installSteam: "Instalar Steam"
         case .closeSteam: "Cerrar Steam"
         case .quit: "Salir de Unbound"
         case .playAnyway:

@@ -54,11 +54,13 @@ public enum DialogKind: Sendable, Equatable {
     case openFailed(itemID: String)
     case foreignSteam(itemID: String)
     case closeSteamWhileDownloading
+    /// Steam's small menu, from the Steam cover in the Library.
+    case storeOptions
 }
 
 public enum DialogOption: Sendable, Equatable {
-    case library
-    case openSteam, installSteam, closeSteam, quit
+    case home, library
+    case openSteam, closeSteam, quit
     case playAnyway, cancel, back
     case restartSteam, closeAnyway
 }
