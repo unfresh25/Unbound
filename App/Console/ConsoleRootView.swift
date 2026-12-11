@@ -5,6 +5,7 @@ import UnboundCore
 struct ConsoleRootView: View {
     @Environment(ConsoleModel.self) private var model
     @FocusState private var focused: Bool
+    @State private var height: CGFloat = 800
 
     var body: some View {
         ZStack {
@@ -38,8 +39,11 @@ struct ConsoleRootView: View {
         .overlay(alignment: .bottomTrailing) {
             HintBar()
                 .padding(.trailing, 34)
+                .leavesForLaunch()
         }
         .ignoresSafeArea()
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .environment(\.consoleHeight, height)
         // Moving the mouse over the window counts as input for the idle trailer.
         .onContinuousHover { _ in model.noteInput() }
         .preferredColorScheme(.dark)

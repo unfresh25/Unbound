@@ -20,6 +20,7 @@ struct ConsoleTopBar: View {
         .foregroundStyle(Color.consoleSoft)
         .padding(.horizontal, 34)
         .frame(height: 64)
+        .leavesForLaunch()
     }
 }
 

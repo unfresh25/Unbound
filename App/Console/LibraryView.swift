@@ -26,6 +26,7 @@ struct LibraryView: View {
                 .padding(.leading, Self.gutter)
                 .accessibilityAddTraits(.isHeader)
                 .entrance(shown, order: 0)
+                .leavesForLaunch()
                 .stepsAsideForPage()
 
             GeometryReader { geo in
@@ -35,10 +36,12 @@ struct LibraryView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             sectionTitle(Text("Tiendas"))
                                 .entrance(shown, order: 1)
+                                .leavesForLaunch()
                             storeTile(focused: nav.libraryStoreFocused && nav.page == nil)
                                 .padding(.top, 12)
                                 .id(Self.storeID)
                                 .entrance(shown, order: 2)
+                                .leavesForLaunch()
 
                             if nav.library.isEmpty {
                                 Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
@@ -46,10 +49,12 @@ struct LibraryView: View {
                                     .foregroundStyle(Color.consoleSoft)
                                     .padding(.top, 40)
                                     .entrance(shown, order: 3)
+                                    .leavesForLaunch()
                             } else {
                                 sectionTitle(Text("Juegos · \(nav.library.count)"))
                                     .padding(.top, 32)
                                     .entrance(shown, order: 3)
+                                    .leavesForLaunch()
                                 LazyVGrid(
                                     columns: Array(repeating: GridItem(.fixed(Self.tile.width), spacing: Self.spacing), count: columns),
                                     alignment: .leading,
@@ -62,6 +67,7 @@ struct LibraryView: View {
                                 }
                                 .padding(.top, 12)
                                 .entrance(shown, order: 4)
+                                .leavesForLaunch()
                             }
                         }
                         .padding(.horizontal, Self.gutter)

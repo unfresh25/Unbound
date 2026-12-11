@@ -53,3 +53,37 @@ extension View {
         modifier(BehindPage())
     }
 }
+
+extension EnvironmentValues {
+    /// The console window's height, for moving things off its nearest edge.
+    @Entry var consoleHeight: CGFloat = 800
+}
+
+/// While a game opens, a block of the interface leaves by the edge nearest to it: one whose
+/// centre is in the top half rises off the top, one in the bottom half sinks off the bottom.
+/// The backdrop stays. If the opening is cancelled or fails, it comes back the same way.
+/// With Reduce Motion it only fades.
+private struct LeavesForLaunch: ViewModifier {
+    @Environment(ConsoleModel.self) private var model
+    @Environment(\.consoleHeight) private var height
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let launching = if case .opening = model.navigator.dialog?.kind { true } else { false }
+        let slide = launching && !reduceMotion
+        content
+            .visualEffect { [slide, height] effect, proxy in
+                let frame = proxy.frame(in: .global)
+                let dy: CGFloat = slide ? (frame.midY < height / 2 ? -frame.maxY : height - frame.minY) : 0
+                return effect.offset(y: dy)
+            }
+            .opacity(launching ? 0 : 1)
+            .animation(reduceMotion ? .easeOut(duration: 0.18) : .console(launching ? 0.36 : 0.42), value: launching)
+    }
+}
+
+extension View {
+    func leavesForLaunch() -> some View {
+        modifier(LeavesForLaunch())
+    }
+}

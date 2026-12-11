@@ -36,6 +36,7 @@ struct GamePageView: View {
                     .padding(.top, Self.edge)
                     .padding(.bottom, wide ? Self.edge : Self.edge + 150)
                     .animation(reduceMotion ? .easeOut(duration: 0.18) : .console(0.46), value: listUp)
+                    .leavesForLaunch()
 
                 callToAction
                     .frame(width: Self.ctaWidth)
@@ -43,6 +44,7 @@ struct GamePageView: View {
                     .padding(wide ? .trailing : .leading, wide ? 40 : Self.margin)
                     .padding(.bottom, Self.edge)
                     .entrance(shown, order: 4, rise: 26, gap: 0.045)
+                    .leavesForLaunch()
             }
         }
         .onAppear { shown = true }

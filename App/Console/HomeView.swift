@@ -23,6 +23,7 @@ struct HomeView: View {
                         .padding(.leading, 118)
                         .padding(.trailing, 34)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .leavesForLaunch()
 
                     // The row hangs from an overlay so its own width (wider than the window) never drives the layout.
                     Color.clear
@@ -33,11 +34,13 @@ struct HomeView: View {
                         }
                         .padding(.bottom, 120)
                         .animation(.easeOut(duration: 0.15), value: tabKey)
+                        .leavesForLaunch()
                 } else if model.libraryLoaded {
                     Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Color.consoleSoft)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .leavesForLaunch()
                 }
             }
             .stepsAsideForPage()
