@@ -5,10 +5,12 @@ import UnboundCore
 /// (or keys when there's no controller).
 struct HintBar: View {
     @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let hints = currentHints
         HStack(spacing: 24) {
-            ForEach(Array(currentHints.enumerated()), id: \.offset) { _, hint in
+            ForEach(hints, id: \.id) { hint in
                 HStack(spacing: 7) {
                     ButtonGlyphView(glyph: model.input.glyph(for: hint.action))
                     Text(hint.label)
@@ -17,14 +19,25 @@ struct HintBar: View {
                         .tracking(0.77)
                         .foregroundStyle(.white)
                 }
+                .transition(hintTransition)
             }
         }
         .frame(height: 52)
+        .animation(.console(0.2), value: hints.map(\.id))
+    }
+
+    /// A new hint rises 6 points as it appears; one that goes just fades, quicker.
+    private var hintTransition: AnyTransition {
+        let insertion: AnyTransition = reduceMotion ? .opacity : .offset(y: 6).combined(with: .opacity)
+        return .asymmetric(insertion: insertion.animation(.console(0.2)), removal: .opacity.animation(.easeOut(duration: 0.12)))
     }
 
     private struct Hint {
         let action: ConsoleAction
         let label: LocalizedStringKey
+
+        /// Same button and same words: the same hint, so it stays put when the others change.
+        var id: String { "\(action)|\(label)" }
     }
 
     private var currentHints: [Hint] {

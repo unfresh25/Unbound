@@ -8,6 +8,8 @@ struct ControlCenterView: View {
 
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var highlightSpace
+    @State private var shown = false
 
     static let button: CGFloat = 84
 
@@ -28,8 +30,11 @@ struct ControlCenterView: View {
             HStack(alignment: .top, spacing: 20) {
                 ForEach(Array(dialog.options.enumerated()), id: \.offset) { i, option in
                     tile(option, index: i)
+                        .entrance(shown, order: i + 1, rise: 14, gap: 0.04)
                 }
             }
+            // One white square, sliding from button to button.
+            .animation(reduceMotion ? .easeOut(duration: 0.12) : .console(0.28), value: dialog.focused)
         }
         .padding(.horizontal, 56)
         .padding(.top, 72)
@@ -46,6 +51,7 @@ struct ControlCenterView: View {
             )
         }
         .environment(\.colorScheme, .dark)
+        .onAppear { shown = true }
     }
 
     private func tile(_ option: DialogOption, index: Int) -> some View {
@@ -56,12 +62,12 @@ struct ControlCenterView: View {
             model.handle(.confirm)
         } label: {
             ZStack {
+                    shape.fill(.white.opacity(0.08))
+                        .overlay(shape.strokeBorder(Color.consoleLine, lineWidth: 0.5))
                     if focused {
                         shape.fill(Color.consoleInk)
                             .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
-                    } else {
-                        shape.fill(.white.opacity(0.08))
-                            .overlay(shape.strokeBorder(Color.consoleLine, lineWidth: 0.5))
+                            .matchedGeometryEffect(id: "highlight", in: highlightSpace)
                     }
                     if let icon = icon(for: option) {
                         Image(icon)

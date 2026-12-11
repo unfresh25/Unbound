@@ -150,7 +150,7 @@ struct DialogLayer: View {
                 default:
                     scrim
                     DialogView(dialog: dialog)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .offset(y: 8)).combined(with: .opacity))
                 }
             }
         }

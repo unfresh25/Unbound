@@ -9,8 +9,8 @@ struct HomeView: View {
 
     var body: some View {
         let nav = model.navigator
-        // A new tab replaces the row with a short fade instead of sliding it; keyed by genre so
-        // tabs reordering as genres arrive doesn't fade anything.
+        // A new tab pushes the row in from the side the player moved to; keyed by genre so tabs
+        // reordering as genres arrive don't move anything.
         let tabKey = nav.tabs[safe: nav.tabIndex].map { $0.genre?.id ?? "" }
 
         ZStack(alignment: .topLeading) {
@@ -30,7 +30,7 @@ struct HomeView: View {
                         .overlay(alignment: .bottomLeading) {
                             GameRail()
                                 .id(tabKey)
-                                .transition(.opacity)
+                                .transition(railTransition)
                         }
                         .padding(.bottom, 120)
                         .animation(.easeOut(duration: 0.15), value: tabKey)
@@ -45,6 +45,17 @@ struct HomeView: View {
             }
             .stepsAsideForPage()
         }
+    }
+}
+
+extension HomeView {
+    /// In from the side moved to (RB: from the right); the old row fades out quickly, since it
+    /// can't know the new direction.
+    var railTransition: AnyTransition {
+        if reduceMotion { return .opacity.animation(.easeOut(duration: 0.15)) }
+        let direction = CGFloat(model.navigator.lastDirection)
+        let insertion = AnyTransition.offset(x: 60 * direction).combined(with: .opacity).animation(.console(0.32))
+        return .asymmetric(insertion: insertion, removal: .opacity.animation(.easeIn(duration: 0.14)))
     }
 }
 
