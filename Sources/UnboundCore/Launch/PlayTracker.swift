@@ -27,6 +27,8 @@ public struct PlayTracker: Sendable, Equatable {
     public private(set) var panelVisible = false
     private var mayRestart = false
     private var lastSeen: Date?
+    /// Playing, but the last look didn't find the game: restarting, or already closed.
+    private var isUnseen = false
 
     public init() {}
 
@@ -46,6 +48,7 @@ public struct PlayTracker: Sendable, Equatable {
         guard !isWatching else { return false }
         self.mayRestart = mayRestart
         lastSeen = nil
+        isUnseen = false
         phase = .opening(itemID: itemID, since: time)
         panelVisible = true
         return true
@@ -53,6 +56,15 @@ public struct PlayTracker: Sendable, Equatable {
 
     public mutating func dismissPanel() {
         panelVisible = false
+    }
+
+    /// Ends a play whose game isn't there right now, without waiting out the gap: the player is
+    /// back in Unbound asking for something else. Nil, and nothing changes, if the game is open.
+    public mutating func endIfUnseen() -> PlaySession? {
+        guard isUnseen, case .playing(let id, let since) = phase, let lastSeen else { return nil }
+        phase = .idle
+        isUnseen = false
+        return PlaySession(itemID: id, start: since, end: lastSeen)
     }
 
     public mutating func observe(gameRunning: Bool, at time: Date) -> PlayEvent? {
@@ -74,6 +86,7 @@ public struct PlayTracker: Sendable, Equatable {
             phase = .idle  // the player already dismissed the panel; don't bring back an error they closed
             return nil
         case .playing(let id, let since):
+            isUnseen = !gameRunning
             if gameRunning {
                 lastSeen = time
                 return nil

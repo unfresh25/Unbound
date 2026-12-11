@@ -515,6 +515,12 @@ final class ConsoleModel {
     /// then asks Steam to start the game and watches for it.
     private func play(_ id: String, checkSteam: Bool) async throws {
         guard let item = item(id) else { return }
+        // A game that closed soon after opening may still be waited for: asking to play ends that.
+        if let session = tracker.endIfUnseen() {
+            playTask?.cancel()
+            record(session)
+            reloadLibrary()
+        }
         if tracker.isWatching { return playWhileWatching(item) }
         guard case .steam(let appID, let store) = item.origin else { return try await playApp(item) }
         if store == .mac { return playOnMac(item, appID: appID) }
@@ -614,6 +620,14 @@ final class ConsoleModel {
         }
     }
 
+    private func record(_ session: PlaySession) {
+        let store = LibraryStateStore(paths: paths)
+        var state = store.load()
+        state.record(session)
+        try? store.save(state)
+        measuredApps.remove(session.itemID)
+    }
+
     private func react(to event: PlayEvent) {
         log.notice("play event: \(String(describing: event), privacy: .public)")
         switch event {
@@ -621,10 +635,7 @@ final class ConsoleModel {
             navigator.dismissDialog()
             NSApp.hide(nil)
         case .ended(let session):
-            let store = LibraryStateStore(paths: paths)
-            var state = store.load()
-            state.record(session)
-            try? store.save(state)
+            record(session)
             reloadLibrary()
             navigator.focus(itemID: session.itemID)
             syncPageAchievements()
@@ -641,7 +652,6 @@ final class ConsoleModel {
             // Steam writes its playtime, manifest and stats a few seconds after the game exits.
             Task {
                 try? await Task.sleep(for: .seconds(5))
-                measuredApps.remove(session.itemID)
                 reloadLibrary()
                 guard navigator.page?.itemID == session.itemID else { return }
                 measureApp(itemID: session.itemID)

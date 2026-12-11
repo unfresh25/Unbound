@@ -119,4 +119,30 @@ extension PlayTrackerTests {
         #expect(tracker.observe(gameRunning: false, at: t + 5)
             == .ended(PlaySession(itemID: "mac-app:lol", start: t, end: t + 5)))
     }
+
+    /// Closed soon after opening: Play again, on it or another game, must not wait out the gap.
+    @Test func aGapCanBeCutShort() {
+        var tracker = opened(mayRestart: true)
+        _ = tracker.observe(gameRunning: true, at: t + 20)
+        let whileOpen = tracker.endIfUnseen()
+        #expect(whileOpen == nil)
+        #expect(tracker.isWatching)
+        _ = tracker.observe(gameRunning: false, at: t + 25)
+        let ended = tracker.endIfUnseen()
+        #expect(ended == PlaySession(itemID: "mac-app:lol", start: t, end: t + 20))
+        #expect(tracker.phase == .idle)
+        let started = tracker.start(itemID: "other", at: t + 26)
+        #expect(started)
+        let whileOpening = tracker.endIfUnseen()
+        #expect(whileOpening == nil)
+    }
+
+    @Test func comingBackEndsTheGap() {
+        var tracker = opened(mayRestart: true)
+        _ = tracker.observe(gameRunning: false, at: t + 5)
+        _ = tracker.observe(gameRunning: true, at: t + 35)
+        let ended = tracker.endIfUnseen()
+        #expect(ended == nil)
+        #expect(tracker.isWatching)
+    }
 }

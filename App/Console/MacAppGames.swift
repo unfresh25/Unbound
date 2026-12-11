@@ -20,8 +20,13 @@ enum MacAppGames {
             guard app.activationPolicy == .regular, let executable = app.executableURL else { return false }
             return executable.standardizedFileURL.path.lowercased().hasPrefix(base)
         }
-        guard let newest = running.max(by: { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }) else { return false }
+        // Not `launchDate`: macOS leaves it empty for what a launcher starts by itself.
+        func start(_ app: NSRunningApplication) -> Date {
+            SystemProcessLister.startTime(of: app.processIdentifier) ?? .distantPast
+        }
+        guard let newest = running.max(by: { start($0) < start($1) }) else { return false }
         // Activation is cooperative since macOS 14: Unbound, in front now, hands it over.
+        NSApp.yieldActivation(to: newest)
         return newest.activate(from: .current, options: [.activateAllWindows])
     }
 

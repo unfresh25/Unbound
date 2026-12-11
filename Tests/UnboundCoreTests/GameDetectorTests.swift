@@ -176,4 +176,17 @@ struct RealProcessListerTests {
             native("/Applications/League of Legends.app.old/Contents/MacOS/x"),
         ]))
     }
+
+    @Test func knowsWhichProcessStartedLast() throws {
+        let child = Process()
+        child.executableURL = URL(filePath: "/bin/sleep")
+        child.arguments = ["30"]
+        try child.run()
+        defer { child.terminate() }
+        let own = try #require(SystemProcessLister.startTime(of: getpid()))
+        let later = try #require(SystemProcessLister.startTime(of: child.processIdentifier))
+        #expect(own < later)
+        #expect(later <= Date.now + 1)
+        #expect(SystemProcessLister.startTime(of: -1) == nil)
+    }
 }
