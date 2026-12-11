@@ -207,39 +207,45 @@ struct GameCover: View {
     let item: LibraryItem
 
     var body: some View {
-        ArtworkImage(kind: .capsule, item: item) {
-            PaletteGradient(item: item, source: .hero) { color in
-                LinearGradient(colors: [color, color.darkened(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            }
+        // An overlay on a flexible clear view: art of other proportions is cropped to the cover
+        // instead of stretching the layout, which would cut the mark and the name.
+        Color.clear
             .overlay {
-                if item.store == nil { icon } else { name }
-            }
-        }
-        .overlay {
-            if item.store == nil {
-                name.background(alignment: .bottom) {
-                    LinearGradient(colors: [.black.opacity(0.8), .clear], startPoint: .bottom, endPoint: .center)
+                ArtworkImage(kind: .capsule, item: item) {
+                    PaletteGradient(item: item, source: .hero) { color in
+                        LinearGradient(colors: [color, color.darkened(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
+                    .overlay {
+                        if item.store == nil { icon } else { name }
+                    }
                 }
             }
-        }
-        .opacity(item.isHidden ? 0.45 : 1)
-        .background(Color.consoleBackground)
-        .overlay(alignment: .topLeading) {
-            if item.isHidden {
-                CoverMark(text: "Oculto")
-            } else if item.isMac {
-                CoverMark(text: "Mac")
-            } else if item.hasAntiCheat {
-                Text("Antitrampas")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Color(red: 42 / 255, green: 29 / 255, blue: 0))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(Color.consoleWarning, in: RoundedRectangle(cornerRadius: 4))
-                    .padding(7)
+            .clipped()
+            .overlay {
+                if item.store == nil {
+                    name.background(alignment: .bottom) {
+                        LinearGradient(colors: [.black.opacity(0.8), .clear], startPoint: .bottom, endPoint: .center)
+                    }
+                }
             }
-        }
-        .accessibilityLabel(item.name)
+            .opacity(item.isHidden ? 0.45 : 1)
+            .background(Color.consoleBackground)
+            .overlay(alignment: .topLeading) {
+                if item.isHidden {
+                    CoverMark(text: "Oculto")
+                } else if item.isMac {
+                    CoverMark(text: "Mac")
+                } else if item.hasAntiCheat {
+                    Text("Antitrampas")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color(red: 42 / 255, green: 29 / 255, blue: 0))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Color.consoleWarning, in: RoundedRectangle(cornerRadius: 4))
+                        .padding(7)
+                }
+            }
+            .accessibilityLabel(item.name)
     }
 
     private var name: some View {
