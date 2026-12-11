@@ -11,6 +11,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var libraryColumns = 1
     /// In the Library, focus is on the Steam cover above the games (always, when there are none).
     public private(set) var libraryStoreFocused = false
+    /// Which way the last move went: -1 back (←, ↑, LB, an earlier item), 1 forward, 0 when the
+    /// last change opened or closed something. Actions that move nothing leave it as it was.
+    public private(set) var lastDirection = 0
     public private(set) var page: OpenPage?
     public private(set) var dialog: Dialog?
     public private(set) var steamInstalled = true
@@ -102,6 +105,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// A click on a genre tab. Like LB/RB, it focuses the tab's first game.
     public mutating func selectTab(_ index: Int) {
         guard isScreenFocused(.home), tabs.indices.contains(index) else { return }
+        note(from: tabIndex, to: index)
         tabIndex = index
         railIndex = 0
     }
@@ -109,12 +113,14 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// A click on a cover in Home's row.
     public mutating func focusRail(_ index: Int) {
         guard isScreenFocused(.home), homeGames.indices.contains(index) else { return }
+        note(from: railIndex, to: index)
         railIndex = index
     }
 
     /// A click on a cover in the Library grid.
     public mutating func focusLibrary(_ index: Int) {
         guard isScreenFocused(.library), library.indices.contains(index) else { return }
+        note(from: libraryPosition, to: index)
         libraryIndex = index
         libraryStoreFocused = false
     }
@@ -122,6 +128,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// A click on the Steam cover in the Library.
     public mutating func focusStore() {
         guard isScreenFocused(.library) else { return }
+        note(from: libraryPosition, to: -1)
         libraryStoreFocused = true
     }
 
@@ -135,7 +142,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// A click on one of the open game page's tabs. Like LB/RB.
     public mutating func selectPageTab(_ tab: PageTab) {
         guard dialog == nil, var page else { return }
+        let before = page.tabIndex
         page.select(tab)
+        note(from: before, to: page.tabIndex)
         self.page = page
     }
 
@@ -152,6 +161,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         let suggested: DialogOption = screen == .home && page == nil ? .library : .home
         let focused = kind == .menu ? options.firstIndex(of: suggested) ?? 0 : 0
         dialog = Dialog(kind: kind, options: options, focused: focused)
+        lastDirection = 0
     }
 
     public mutating func dismissDialog() {
@@ -177,6 +187,16 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private var homeGame: String? {
         homeGames.indices.contains(railIndex) ? homeGames[railIndex] : nil
+    }
+
+    /// The Library's focus as one number: Steam is -1, above every game.
+    private var libraryPosition: Int {
+        libraryStoreFocused ? -1 : libraryIndex
+    }
+
+    /// Remembers which way focus went, only when it actually moved.
+    private mutating func note(from old: Int, to new: Int) {
+        if new != old { lastDirection = new > old ? 1 : -1 }
     }
 
     private var libraryGame: String? {
@@ -215,6 +235,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private mutating func openPage(_ id: String) {
         page = OpenPage(itemID: id)
+        lastDirection = 0
     }
 
     /// Opens the Library on the game focused now, if it is there; on Steam when there are no games.
@@ -223,11 +244,13 @@ public struct ConsoleNavigator: Sendable, Equatable {
         libraryStoreFocused = library.isEmpty
         page = nil
         screen = .library
+        lastDirection = 0
     }
 
     private mutating func openHome() {
         page = nil
         screen = .home
+        lastDirection = 0
     }
 
     private mutating func moveTab(by delta: Int) {
@@ -238,6 +261,10 @@ public struct ConsoleNavigator: Sendable, Equatable {
     }
 
     private mutating func handleHome(_ action: ConsoleAction) -> ConsoleCommand? {
+        let (oldTab, oldRail) = (tabIndex, railIndex)
+        defer {
+            if tabIndex != oldTab { note(from: oldTab, to: tabIndex) } else { note(from: oldRail, to: railIndex) }
+        }
         switch action {
         case .previousSection: moveTab(by: -1)
         case .nextSection: moveTab(by: 1)
@@ -256,8 +283,11 @@ public struct ConsoleNavigator: Sendable, Equatable {
     private mutating func handleLibrary(_ action: ConsoleAction) -> ConsoleCommand? {
         if action == .back {
             screen = .home
+            lastDirection = 0
             return nil
         }
+        let before = libraryPosition
+        defer { note(from: before, to: libraryPosition) }
         if libraryStoreFocused { return handleStore(action) }
         guard !library.isEmpty else { return nil }
         let column = libraryIndex % libraryColumns
@@ -305,6 +335,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         switch (page.focus, action) {
         case (_, .back):
             self.page = nil
+            lastDirection = 0
             return nil
         case (.playButton, .confirm):
             return play(id)
@@ -315,7 +346,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
             case .uninstall: .uninstall(id)
             }
         default:
+            let before = page.tabIndex
             page.handle(action)
+            note(from: before, to: page.tabIndex)
             self.page = page
             return nil
         }
@@ -378,6 +411,11 @@ extension OpenPage {
     }
 
     /// How many achievements the applied filter shows.
+    /// Where the current tab sits among the page's tabs.
+    var tabIndex: Int {
+        tabs.firstIndex(of: tab) ?? 0
+    }
+
     var achievementCount: Int {
         unlocked.map { filter.count(in: $0) } ?? 0
     }

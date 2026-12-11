@@ -247,6 +247,45 @@ import Testing
         #expect(open.dialog == nil)  // Steam's menu closes when Steam goes
     }
 
+    // MARK: - Direction
+
+    @Test func lastDirectionFollowsMoves() {
+        var nav = navigator()
+        #expect(nav.lastDirection == 0)
+        press(&nav, .right)
+        #expect(nav.lastDirection == 1)
+        press(&nav, .left)
+        #expect(nav.lastDirection == -1)
+        press(&nav, .left)  // already first: nothing moved
+        #expect(nav.lastDirection == -1)
+        press(&nav, .nextSection)
+        #expect(nav.lastDirection == 1)
+        press(&nav, .previousSection)
+        #expect(nav.lastDirection == -1)
+        nav.focusRail(2)
+        #expect(nav.lastDirection == 1)
+        press(&nav, .options)  // a page opens
+        #expect(nav.lastDirection == 0)
+        press(&nav, .nextSection)  // page tab Gestionar
+        #expect(nav.lastDirection == 1)
+        nav.selectPageTab(.play)
+        #expect(nav.lastDirection == -1)
+    }
+
+    @Test func lastDirectionInLibrary() {
+        var nav = navigator()
+        openLibrary(&nav)
+        #expect(nav.lastDirection == 0)
+        press(&nav, .down)  // nothing below in a 3-column grid of 3
+        #expect(nav.lastDirection == 0)
+        press(&nav, .right)
+        #expect(nav.lastDirection == 1)
+        press(&nav, .up)  // to Steam
+        #expect(nav.lastDirection == -1)
+        press(&nav, .down)
+        #expect(nav.lastDirection == 1)
+    }
+
     @Test func focusAfterPlayLeavesStore() {
         var nav = navigator()
         openLibrary(&nav)
