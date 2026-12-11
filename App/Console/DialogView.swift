@@ -54,9 +54,21 @@ struct DialogView: View {
                         .resizable()
                         .frame(width: 20, height: 20)
                 }
-                Text(label(for: option))
-                    .font(.system(size: 15, weight: .semibold))
+                if let installer = installer(for: option) {
+                    Text(verbatim: installer.name)
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 12)
+                    Text(installer.bytes.formatted(.byteCount(style: .file)))
+                        .font(.system(size: 13, weight: .medium))
+                        .monospacedDigit()
+                        .opacity(0.75)
+                } else {
+                    label(for: option)
+                        .font(.system(size: 15, weight: .semibold))
+                }
             }
+            .padding(.horizontal, installer(for: option) == nil ? 0 : 14)
             .foregroundStyle(focused ? Color.consoleBackground : Color.consoleInk)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background {
@@ -102,16 +114,35 @@ struct DialogView: View {
         case .closeSteamWhileDownloading:
             Copy(title: String(localized: "Steam está descargando"),
                  message: String(localized: "Si lo cierras ahora, la descarga se pausará."))
+        case .addGame(let installers):
+            Copy(title: String(localized: "Instalar un juego"),
+                 message: installers.isEmpty
+                     ? String(localized: "No hay instaladores de Windows en Descargas.")
+                     : String(localized: "Instaladores de Windows en Descargas."))
+        case .confirmUninstall(let id):
+            Copy(title: String(localized: "¿Desinstalar \(name(id))?"),
+                 message: String(localized: "Se borrarán el juego y sus partidas guardadas."))
         case .menu, .opening, .storeOptions:
             Copy(title: "Unbound", message: nil)  // drawn elsewhere
         }
+    }
+
+    /// The installer an option of the installers panel stands for.
+    private func installer(for option: DialogOption) -> InstallerFile? {
+        guard case .installer(let i) = option, case .addGame(let installers) = dialog.kind,
+              installers.indices.contains(i) else { return nil }
+        return installers[i]
     }
 
     private func icon(for option: DialogOption) -> ImageResource? {
         option == .openSteam ? .iconPlay : nil
     }
 
-    private func label(for option: DialogOption) -> LocalizedStringKey {
+    private func label(for option: DialogOption) -> Text {
+        Text(labelKey(for: option))
+    }
+
+    private func labelKey(for option: DialogOption) -> LocalizedStringKey {
         switch option {
         case .home: "Inicio"
         case .library: "Biblioteca"
@@ -124,6 +155,9 @@ struct DialogView: View {
         case .back: "Volver"
         case .restartSteam: "Reiniciar Steam"
         case .closeAnyway: "Cerrar igualmente"
+        case .installer: "Instalador"  // drawn with its name and size instead
+        case .chooseFile: "Elegir otro archivo…"
+        case .uninstall: "Desinstalar"
         }
     }
 }

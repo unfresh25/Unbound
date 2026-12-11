@@ -2,6 +2,26 @@
   "sourceLanguage" : "es",
   "version" : "1.0",
   "strings" : {
+    "%@ copiados" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ copied"
+          }
+        }
+      }
+    },
+    "%@ instaló varios programas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ installed several programs."
+          }
+        }
+      }
+    },
     "%@ parece usar antitrampas y probablemente no funcione en Mac." : {
       "localizations" : {
         "en" : {
@@ -112,6 +132,16 @@
         }
       }
     },
+    "Añadir juegos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add games"
+          }
+        }
+      }
+    },
     "Biblioteca" : {
       "localizations" : {
         "en" : {
@@ -138,6 +168,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bottles"
+          }
+        }
+      }
+    },
+    "Buscando el juego…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for the game…"
+          }
+        }
+      }
+    },
+    "Cancelando…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelling…"
           }
         }
       }
@@ -188,6 +238,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close anyway"
+          }
+        }
+      }
+    },
+    "Cierra %@ antes de desinstalarlo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close %@ before uninstalling it"
           }
         }
       }
@@ -272,12 +332,42 @@
         }
       }
     },
+    "El instalador no dejó ningún juego." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The installer left no game behind."
+          }
+        }
+      }
+    },
+    "El instalador terminó con un error." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The installer ended with an error."
+          }
+        }
+      }
+    },
     "Elegir" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select"
+          }
+        }
+      }
+    },
+    "Elegir otro archivo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another file…"
           }
         }
       }
@@ -342,12 +432,42 @@
         }
       }
     },
+    "Hacen falta al menos %@ libres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least %@ of free space is needed."
+          }
+        }
+      }
+    },
     "Inicio" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home"
+          }
+        }
+      }
+    },
+    "Instala Steam o un juego desde un instalador" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Steam or a game from an installer"
+          }
+        }
+      }
+    },
+    "Instala juegos en Steam o desde un instalador y aparecerán aquí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install games in Steam or from an installer and they’ll show up here"
           }
         }
       }
@@ -368,6 +488,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installed"
+          }
+        }
+      }
+    },
+    "Instalador" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer"
+          }
+        }
+      }
+    },
+    "Instaladores de Windows en Descargas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows installers in Downloads."
+          }
+        }
+      }
+    },
+    "Instalando %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing %@…"
           }
         }
       }
@@ -408,6 +558,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Install Steam"
+          }
+        }
+      }
+    },
+    "Instalar un juego" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install a game"
+          }
+        }
+      }
+    },
+    "Instalar un juego desde un instalador" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install a game from an installer"
           }
         }
       }
@@ -582,6 +752,16 @@
         }
       }
     },
+    "No hay instaladores de Windows en Descargas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no Windows installers in Downloads."
+          }
+        }
+      }
+    },
     "No se abrió %@" : {
       "localizations" : {
         "en" : {
@@ -598,6 +778,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The download couldn't be unpacked. Try again."
+          }
+        }
+      }
+    },
+    "No se pudo instalar %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t install %@"
           }
         }
       }
@@ -712,6 +902,16 @@
         }
       }
     },
+    "Preparando %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing %@…"
+          }
+        }
+      }
+    },
     "Preparando Steam…" : {
       "localizations" : {
         "en" : {
@@ -802,12 +1002,32 @@
         }
       }
     },
+    "Se borrarán el juego y sus partidas guardadas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The game and its saved games will be deleted."
+          }
+        }
+      }
+    },
     "Si lo cierras ahora, la descarga se pausará." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "If you close it now, the download will pause."
+          }
+        }
+      }
+    },
+    "Sigue los pasos del instalador" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow the installer’s steps"
           }
         }
       }
@@ -892,6 +1112,16 @@
         }
       }
     },
+    "Su ventana está abierta aparte. Unbound sigue cuando termine." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its window is open separately. Unbound carries on when it’s done."
+          }
+        }
+      }
+    },
     "Sí" : {
       "localizations" : {
         "en" : {
@@ -908,16 +1138,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keyboard"
-          }
-        }
-      }
-    },
-    "Tiendas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stores"
           }
         }
       }
@@ -1008,6 +1228,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the game"
+          }
+        }
+      }
+    },
+    "¿Cuál es el juego?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which one is the game?"
+          }
+        }
+      }
+    },
+    "¿Desinstalar %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uninstall %@?"
           }
         }
       }

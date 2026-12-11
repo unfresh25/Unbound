@@ -220,13 +220,13 @@ struct GameCover: View {
                         LinearGradient(colors: [color, color.darkened(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
                     }
                     .overlay {
-                        if item.store == nil { icon } else { name }
+                        if item.isMacApp { icon } else { name }
                     }
                 }
             }
             .clipped()
             .overlay {
-                if item.store == nil, !isOwn {
+                if item.isMacApp, !isOwn {
                     name.background(alignment: .bottom) {
                         LinearGradient(colors: [.black.opacity(0.8), .clear], startPoint: .bottom, endPoint: .center)
                     }

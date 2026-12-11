@@ -8,6 +8,8 @@ La fase 3 rediseña la biblioteca al estilo PS5: inicio con tus juegos, pestaña
 
 La fase 4 suma los juegos nativos de Mac: los de tu Steam de Mac y los que tengas instalados en Aplicaciones, como *League of Legends*.
 
+También instala juegos de Windows desde su instalador, como los instaladores sin conexión de GOG: en la Biblioteca, "Instalador" lista los de tu carpeta Descargas, o suelta uno sobre la ventana. Cada juego va en su propio bottle, con la portada de Steam si el juego también está allí.
+
 ## Avisos
 
 Unbound no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o gestión de sus propiedades. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc. La portada de *League of Legends* se descarga de su web pública de imágenes; Unbound no la incluye.

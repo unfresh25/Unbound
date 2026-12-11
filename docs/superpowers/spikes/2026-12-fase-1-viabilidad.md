@@ -107,3 +107,13 @@ Comprobaciones del dueño: superadas (2026-12-11), también con mando.
 - **Pruebas:** `swift test` pasa con 270 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
 
 Comprobaciones del dueño: superadas (2026-12-11).
+
+## Fase 4c: juegos de Windows desde un instalador
+
+- **Prueba previa (2026-12-11):** *The Last Spell* (GOG, Unity, Direct3D 11) se instaló sola con Inno Setup (`/VERYSILENT … /DIR=C:\Games\The Last Spell`) en 75 s, 6,2 GB. Sin DXVK no arranca ("Failed to initialize graphics"); con DXVK llega al menú y se juega.
+- **Qué hay:** en la Biblioteca, la portada "Instalador" lista los instaladores de Descargas (sin parches, GOG Galaxy ni Steam); también se puede elegir otro archivo o soltarlo sobre la ventana. Cada juego va en un bottle propio con DXVK. Los instaladores Inno Setup se instalan solos; los demás muestran su ventana. El juego sale de `goggame-<id>.info` o de los `.exe` nuevos; si hay varios, se elige con el mando.
+- **Encontrado en el bottle real:** GOG deja también una copia suelta de `goggame-<id>.info` en `ProgramData/GOG.com/supportInstaller`; solo cuenta la que tiene el juego al lado.
+- **Portada:** la de Steam cuando el nombre coincide exactamente en su tienda (*The Last Spell* → 1105670, *Overcooked! 2* → 728880).
+- **Pruebas:** `swift test` pasa con 323 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
+
+Comprobaciones del dueño: pendientes (instalar *Overcooked 2* desde la consola).

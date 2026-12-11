@@ -44,6 +44,12 @@ struct HintBar: View {
     private var currentHints: [Hint] {
         if model.installFailed { return [Hint(action: .back, label: "Volver"), Hint(action: .confirm, label: "Elegir")] }
         if model.installStep != nil { return [] }
+        switch model.gameInstall {
+        case .working: return model.gameInstallCancelling ? [] : [Hint(action: .confirm, label: "Cancelar")]
+        case .choosing: return [Hint(action: .back, label: "Cancelar"), Hint(action: .confirm, label: "Elegir")]
+        case .failed: return [Hint(action: .confirm, label: "Volver")]
+        case nil: break
+        }
         return hints(for: model.navigator)
     }
 
@@ -76,6 +82,9 @@ struct HintBar: View {
             return nav.focusedItemID == nil ? [menu] : [menu] + gameHints
         case .library:
             let back = Hint(action: .back, label: "Atrás")
+            if nav.libraryAddFocused {
+                return [back, Hint(action: .confirm, label: "Instalar un juego")]
+            }
             if nav.libraryStore == .mac {
                 return [back, Hint(action: .options, label: "Opciones"), Hint(action: .confirm, label: "Abrir Steam")]
             }

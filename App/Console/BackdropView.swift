@@ -192,7 +192,7 @@ struct PaletteGradient<Content: View>: View {
                 return
             }
             color = nil
-            let average = if item.store == nil {
+            let average = if item.isMacApp {
                 await AppIcon.image(for: item).asyncMap(AppIcon.averageColor)
             } else {
                 await model.artwork(source, for: item).asyncMap(ArtworkPalette.averageColor)

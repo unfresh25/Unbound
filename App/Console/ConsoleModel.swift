@@ -33,6 +33,10 @@ final class ConsoleModel {
     private(set) var pageAchievements: [Achievement]?
     /// Home's idle trailer: set while it plays (even before its first frame shows), nil otherwise.
     private(set) var trailerURL: URL?
+    /// The screen over the console while a Windows game installs; nil otherwise.
+    private(set) var gameInstall: GameInstallScreen?
+    /// Set once Cancelar was pressed, while the installer is being stopped.
+    private(set) var gameInstallCancelling = false
 
     let input = InputController()
 
@@ -70,6 +74,10 @@ final class ConsoleModel {
     @ObservationIgnored private var appSizes: [String: Int64] = [:]
     /// Mac apps whose size was added up since they were last played.
     @ObservationIgnored private var measuredApps: Set<String> = []
+    /// The install in flight; it removes its bottle when cancelled.
+    @ObservationIgnored private var gameInstallTask: Task<Void, Never>?
+    /// Windows games whose Steam art is being looked up.
+    @ObservationIgnored private var artSearches: Set<String> = []
     /// Set while Unbound waits to quit; a game ending then doesn't bring the console back.
     @ObservationIgnored var isQuitting = false
     @ObservationIgnored private var idle = IdleTimer(now: .now)
@@ -120,6 +128,8 @@ final class ConsoleModel {
         switch item.origin {
         case .steam(let appID, _): await artworkResolver.resolve(kind, appID: appID)
         case .macApp(let bundleID): await artworkResolver.resolve(kind, bundleID: bundleID)
+        case .windows(_, _, let artAppID?): await artworkResolver.resolve(kind, appID: artAppID)
+        case .windows: artworkResolver.own(kind, key: item.artKey)
         }
     }
 
@@ -142,6 +152,7 @@ final class ConsoleModel {
     func start() async {
         let installer = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
         wine = await installer.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
+        await removeUnfinishedInstalls()
         await locateSteam()
         reloadLibrary(refreshingStore: true)
         watchLibrary()
@@ -172,10 +183,13 @@ final class ConsoleModel {
         let mac = reader(for: .mac).map { compose($0, store: .mac, state: state) } ?? []
         let merged = Library.merge(windows: windows, mac: mac, preferWindows: state.preferWindows)
         let apps = Library.compose(macApps: MacAppGames.scanner.games(), sizes: appSizes, state: state)
-        items = merged.items + apps
+        let installed = WindowsGameStore(paths: paths).all()
+        let windowsGames = Library.compose(windowsGames: installed, paths: paths, sizes: appSizes, state: state)
+        items = merged.items + apps + windowsGames
+        findArt(for: installed.filter { !$0.game.artSearched })
         withOtherCopy = merged.withOtherCopy
         ownCovers = Set(items.filter { artworkResolver.own(.capsule, key: $0.artKey) != nil }.map(\.id))
-        let appIDs = items.compactMap(\.appID)
+        let appIDs = items.compactMap(\.storeAppID)
         storeInfo = storeService.cached(appIDs)
         updateNavigator()
 
@@ -213,7 +227,8 @@ final class ConsoleModel {
             macSteamInstalled: macSteam != nil,
             macGames: Set(items.filter { $0.store == .mac }.map(\.id)),
             withOtherCopy: withOtherCopy,
-            macApps: Set(items.filter { $0.store == nil }.map(\.id))
+            macApps: Set(items.filter(\.isMacApp).map(\.id)),
+            windowsGames: Set(items.filter(\.isWindowsGame).map(\.id))
         )
         syncPageAchievements()
     }
@@ -231,7 +246,7 @@ final class ConsoleModel {
     }
 
     private func applyStoreInfo(_ info: StoreInfo?, appID: Int) {
-        guard items.contains(where: { $0.appID == appID }) else { return }
+        guard items.contains(where: { $0.storeAppID == appID }) else { return }
         storeInfo[appID] = info
         updateNavigator()
     }
@@ -261,6 +276,10 @@ final class ConsoleModel {
         noteInput()
         if isInstallingSteam {
             handleInstallScreen(action)
+            return
+        }
+        if gameInstall != nil {
+            handleGameInstallScreen(action)
             return
         }
         let confirmingDownloadClose = navigator.dialog?.kind == .closeSteamWhileDownloading
@@ -301,6 +320,12 @@ final class ConsoleModel {
     func focusStore(_ store: SteamStore = .windows) {
         noteInput()
         navigator.focusStore(store)
+        syncPageAchievements()
+    }
+
+    func focusAddTile() {
+        noteInput()
+        navigator.focusAddTile()
         syncPageAchievements()
     }
 
@@ -377,8 +402,8 @@ final class ConsoleModel {
     private var idleTrailer: URL? {
         guard navigator.screen == .home, navigator.page == nil, navigator.dialog == nil,
               let item = focusedItem, NSApp.isActive, !tracker.isWatching,
-              !isInstallingSteam, !isQuitting else { return nil }
-        guard let trailer = item.appID.flatMap({ storeInfo[$0] })?.trailer, !failedTrailers.contains(trailer) else { return nil }
+              !isInstallingSteam, gameInstall == nil, !isQuitting else { return nil }
+        guard let trailer = item.storeAppID.flatMap({ storeInfo[$0] })?.trailer, !failedTrailers.contains(trailer) else { return nil }
         return trailer
     }
 
@@ -397,9 +422,10 @@ final class ConsoleModel {
         }
     }
 
-    /// Adds up a Mac app's size when its page opens, once until it is played again.
+    /// Adds up the size of a game nobody else measures (a Mac app, a Windows game Unbound installed)
+    /// when its page opens, once until it is played again.
     private func measureApp(itemID: String) {
-        guard let item = item(itemID), item.store == nil, measuredApps.insert(itemID).inserted else { return }
+        guard let item = item(itemID), item.isMacApp || item.isWindowsGame, measuredApps.insert(itemID).inserted else { return }
         Task {
             let size = await MacAppGames.size(of: item.installDir)
             appSizes[itemID] = size
@@ -469,6 +495,9 @@ final class ConsoleModel {
                 guard let item = item(id) else { return }
                 NSWorkspace.shared.activateFileViewerSelecting([item.installDir])
             case .uninstall(let id):
+                if case .windows(let bottleID, _, _) = item(id)?.origin {
+                    return try await uninstallWindowsGame(id, bottleID: bottleID)
+                }
                 // A Mac app has no uninstall: Unbound doesn't delete apps.
                 guard case .steam(let appID, let store) = item(id)?.origin else { return }
                 if store == .mac {
@@ -506,6 +535,12 @@ final class ConsoleModel {
                 MacSteam.quit()
             case .switchCopy(let id):
                 try switchCopy(id)
+            case .addGame:
+                navigator.present(.addGame(await WindowsGames.installersInDownloads()))
+            case .install(let url):
+                startGameInstall(url)
+            case .chooseInstallerFile:
+                if let url = await WindowsGames.chooseInstaller() { startGameInstall(url) }
             }
         } catch {
             errorText = error.localizedDescription
@@ -525,6 +560,7 @@ final class ConsoleModel {
             reloadLibrary()
         }
         if tracker.isWatching { return playWhileWatching(item) }
+        if case .windows(let bottleID, _, _) = item.origin { return try await playWindowsGame(item, bottleID: bottleID) }
         guard case .steam(let appID, let store) = item.origin else { return try await playApp(item) }
         if store == .mac { return playOnMac(item, appID: appID) }
         guard let steam, let controller = steamController else { return }
@@ -557,6 +593,19 @@ final class ConsoleModel {
         let app = item.installDir
         watchPlay { await PlayWatch.isAppRunning(app) }
         if !MacAppGames.bringForward(folder: app) { try await MacAppGames.open(app) }
+    }
+
+    /// Starts a Windows game Unbound installed, from its folder in its own bottle.
+    private func playWindowsGame(_ item: LibraryItem, bottleID: String) async throws {
+        guard let wine, let installed = WindowsGameStore(paths: paths).all().first(where: { $0.bottleID == bottleID }) else { return }
+        let bottle = try await BottleManager(paths: paths, wine: wine, runner: runner).bottle(id: bottleID)
+        // Launchers that start the game and quit are given time to hand over.
+        guard tracker.start(itemID: item.id, at: .now, mayRestart: true) else { return }
+        navigator.present(.opening(itemID: item.id))
+        let folder = installed.game.folder, prefix = paths.bottle(bottleID)
+        watchPlay { await PlayWatch.isRunning(gameFolder: folder, prefix: prefix) }
+        let exe = WindowsGameStore(paths: paths).driveC(bottleID).appending(path: installed.game.exe)
+        _ = try Launcher(paths: paths, wine: wine, runner: runner).launch(exe, arguments: installed.game.arguments, in: bottle)
     }
 
     /// Play with another launch still watched. Only one is watched at a time, so instead of doing
@@ -682,11 +731,11 @@ final class ConsoleModel {
         try await steamController?.close()
     }
 
-    /// Whether any library game is running in Steam's bottle, however it was started.
+    /// Whether a Windows game Unbound watches is running, or any game in Steam's bottle, however it was started.
     func gameIsRunning() async -> Bool {
-        guard let steam else { return false }
-        // A Mac game runs outside the bottle: closing Windows Steam doesn't touch it.
+        // A Mac game runs outside Wine: closing Windows Steam doesn't touch it.
         if case .playing(let id, _) = tracker.phase, item(id)?.isMac != true { return true }
+        guard let steam else { return false }
         let windowsGames = items.filter { $0.store == .windows }
         return await PlayWatch.anyRunning(installDirNames: windowsGames.map(\.installDir.lastPathComponent), prefix: steam.prefix)
     }
@@ -756,6 +805,143 @@ final class ConsoleModel {
         case .confirm: chooseInstallOption(retry: installRetryFocused)
         default: break
         }
+    }
+
+    // MARK: - Windows games
+
+    /// Installs a Windows game from `url` behind the install screen. One at a time, and never
+    /// while Steam installs.
+    func startGameInstall(_ url: URL) {
+        guard gameInstall == nil, !isInstallingSteam, let file = InstallerScanner.file(at: url) else { return }
+        navigator.dismissDialog()
+        gameInstall = .working(name: file.name, step: .preparing(0))
+        gameInstallCancelling = false
+        let installer = gameInstaller
+        gameInstallTask = Task {
+            do {
+                let outcome = try await installer.install(file) { step in
+                    Task { @MainActor in self.showInstallStep(step) }
+                }
+                // The install may have brought Wine for the first time.
+                if wine == nil {
+                    let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
+                    wine = await runtimes.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
+                }
+                switch outcome {
+                case .installed(let installed): finishGameInstall(installed)
+                case .choose(let choice): gameInstall = .choosing(choice, focused: 0)
+                }
+            } catch is CancellationError {
+                gameInstall = nil
+            } catch {
+                log.error("game install failed: \(String(describing: error), privacy: .public)")
+                gameInstall = .failed(name: file.name, reason: error as? GameInstallError)
+            }
+            gameInstallCancelling = false
+        }
+    }
+
+    private func showInstallStep(_ step: GameInstallStep) {
+        guard case .working(let name, _) = gameInstall, !gameInstallCancelling else { return }
+        gameInstall = .working(name: name, step: step)
+    }
+
+    /// The new game shows in the Library with the focus on it.
+    private func finishGameInstall(_ installed: InstalledGame) {
+        gameInstall = nil
+        reloadLibrary()
+        navigator.focus(itemID: LibraryItem.windowsGameID(installed.bottleID))
+    }
+
+    /// A click on a program or Cancelar of the install screen.
+    func focusGameInstall(_ index: Int) {
+        noteInput()
+        gameInstall?.focus(index)
+    }
+
+    func handleGameInstallScreen(_ action: ConsoleAction) {
+        guard var screen = gameInstall else { return }
+        let command = screen.handle(action)
+        gameInstall = screen
+        switch command {
+        case .cancel:
+            Task { await cancelGameInstall() }
+        case .choose(let exe):
+            guard case .choosing(let choice, _) = screen else { return }
+            do {
+                finishGameInstall(try gameInstaller.finish(choice, exe: exe))
+            } catch {
+                gameInstall = .failed(name: choice.name, reason: nil)
+            }
+        case .close:
+            gameInstall = nil
+        case nil:
+            break
+        }
+    }
+
+    /// Stops the installer and removes what it left; also when Unbound quits mid-install.
+    func cancelGameInstall() async {
+        switch gameInstall {
+        case .working:
+            guard !gameInstallCancelling else { return }
+            gameInstallCancelling = true
+            gameInstallTask?.cancel()
+            await gameInstallTask?.value
+        case .choosing(let choice, _):
+            gameInstall = nil
+            await gameInstaller.abandon(bottleID: choice.bottleID)
+        case .failed, nil:
+            gameInstall = nil
+        }
+    }
+
+    /// Accepts installers dropped on the console; false for anything else.
+    func dropInstaller(_ urls: [URL]) -> Bool {
+        guard let url = urls.first(where: { InstallerScanner.file(at: $0) != nil }), gameInstall == nil, !isInstallingSteam else {
+            return false
+        }
+        noteInput()
+        startGameInstall(url)
+        return true
+    }
+
+    /// Deletes the game's bottle, saved games included; the page asked first. Never while it runs.
+    private func uninstallWindowsGame(_ id: String, bottleID: String) async throws {
+        if case .playing(let playing, _) = tracker.phase, playing == id {
+            flash(String(localized: "Cierra \(item(id)?.name ?? "") antes de desinstalarlo"))
+            return
+        }
+        guard let wine else { return }
+        try await BottleManager(paths: paths, wine: wine, runner: runner).delete(id: bottleID)
+        reloadLibrary()
+    }
+
+    /// Bottles of installs that never finished (Unbound closed or crashed mid-install). Without
+    /// Wine nothing can run in them, so the folder just goes.
+    private func removeUnfinishedInstalls() async {
+        for bottleID in WindowsGameStore(paths: paths).unfinished() {
+            log.notice("removing unfinished game bottle \(bottleID, privacy: .public)")
+            if let wine {
+                try? await BottleManager(paths: paths, wine: wine, runner: runner).delete(id: bottleID)
+            }
+            try? FileManager.default.removeItem(at: paths.bottle(bottleID))
+        }
+    }
+
+    /// Looks up the Steam art of games that don't have it yet, each once per launch.
+    private func findArt(for games: [InstalledGame]) {
+        for installed in games where artSearches.insert(installed.bottleID).inserted {
+            let paths = paths
+            Task {
+                if await WindowsGames.findArt(for: installed, paths: paths) { reloadLibrary() }
+            }
+        }
+    }
+
+    private var gameInstaller: GameInstaller {
+        let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
+        return GameInstaller(paths: paths, runner: runner, prepareRuntimes: SteamInstaller.runtimes(runtimes))
     }
 
     // MARK: - Collaborators

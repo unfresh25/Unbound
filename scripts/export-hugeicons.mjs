@@ -25,6 +25,7 @@ const ICONS = {
   "icon-lock": "SquareLock02Icon",
   "icon-library": "LibrariesIcon",
   "icon-home": "Home01Icon",
+  "icon-add": "PlusSignIcon",
 };
 
 const [packageDir, catalog] = process.argv.slice(2);

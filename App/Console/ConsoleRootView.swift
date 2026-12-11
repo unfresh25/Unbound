@@ -26,6 +26,12 @@ struct ConsoleRootView: View {
             if model.isInstallingSteam { InstallSteamView().transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.2), value: model.isInstallingSteam)
+        .overlay {
+            if let screen = model.gameInstall { InstallGameView(screen: screen).transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.gameInstall == nil)
+        // An installer dropped on the console installs.
+        .dropDestination(for: URL.self) { urls, _ in model.dropInstaller(urls) }
         .overlay(alignment: .bottom) {
             if let notice = model.notice {
                 Text(notice)

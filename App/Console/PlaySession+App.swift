@@ -9,6 +9,12 @@ nonisolated enum PlayWatch {
         GameDetector.isRunning(installDirName: installDirName, prefix: prefix, in: SystemProcessLister().snapshot())
     }
 
+    /// A Windows game Unbound installed, in its own bottle.
+    @concurrent
+    static func isRunning(gameFolder: String, prefix: URL) async -> Bool {
+        GameDetector.isRunning(gameFolder: gameFolder, prefix: prefix, in: SystemProcessLister().snapshot())
+    }
+
     /// A native Mac game: a process outside Wine running from the game's folder.
     @concurrent
     static func isRunningNatively(installDir: URL) async -> Bool {

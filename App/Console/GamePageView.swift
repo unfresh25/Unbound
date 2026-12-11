@@ -123,10 +123,12 @@ struct GamePageView: View {
                         .frame(width: 14, height: 14)
                         .accessibilityHidden(true)
                 }
-                switch item.store {
-                case .windows: Text(verbatim: "Steam")
-                case .mac: Text("Steam · Mac")
-                case nil: Text("Mac")
+                switch item.origin {
+                case .steam(_, .windows): Text(verbatim: "Steam")
+                case .steam(_, .mac): Text("Steam · Mac")
+                case .macApp: Text("Mac")
+                case .windows(_, true, _): Text(verbatim: "GOG")
+                case .windows: Text(verbatim: "Windows")
                 }
             }
             .textCase(.uppercase)

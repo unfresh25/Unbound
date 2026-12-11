@@ -32,7 +32,7 @@ struct LibraryView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 0) {
-                            sectionTitle(Text("Tiendas"))
+                            sectionTitle(Text("Añadir juegos"))
                                 .entrance(shown, order: 1)
                                 .leavesForLaunch()
                             storeRow(nav)
@@ -42,7 +42,9 @@ struct LibraryView: View {
                                 .leavesForLaunch()
 
                             if nav.library.isEmpty {
-                                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
+                                Text(nav.steamInstalled
+                                     ? "Instala juegos en Steam o desde un instalador y aparecerán aquí"
+                                     : "Instala Steam o un juego desde un instalador")
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(Color.consoleSoft)
                                     .padding(.top, 40)
@@ -139,7 +141,41 @@ struct LibraryView: View {
             if nav.macSteamInstalled {
                 storeTile(.mac, focused: nav.libraryStore == .mac && nav.page == nil, anchorsMenu: menuStore == .mac)
             }
+            addTile(focused: nav.libraryAddFocused && nav.page == nil)
         }
+    }
+
+    /// "Instalador": a plain cover with a plus, for a Windows game from an installer.
+    private func addTile(focused: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.03)],
+                               startPoint: .top, endPoint: .bottom)
+                Image(.iconAdd)
+                    .resizable()
+                    .frame(width: 40, height: 40)
+                    .foregroundStyle(Color.consoleInk)
+            }
+            .frame(width: Self.tile.width, height: Self.tile.height)
+            .background(Color.consoleBackground)
+            .coverStyle(focused: focused)
+            .scaleEffect(focused && !reduceMotion ? 1.05 : 1)
+            .animation(reduceMotion ? nil : .console(0.26), value: focused)
+            .contentShape(Rectangle())
+            .gesture(TapGesture(count: 2).onEnded {
+                model.focusAddTile()
+                model.handle(.confirm)
+            })
+            .simultaneousGesture(TapGesture().onEnded { model.focusAddTile() })
+
+            Text("Instalador")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.consoleSoft)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Instalar un juego desde un instalador"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(focused ? .isSelected : [])
     }
 
     /// A Steam as a cover: its brand gradient with the logo where a game's art goes.
