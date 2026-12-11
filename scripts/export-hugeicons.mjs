@@ -21,9 +21,9 @@ const ICONS = {
   "icon-play": "PlayIcon",
   "icon-download": "Download01Icon",
   "icon-close": "Cancel01Icon",
-  "icon-quit": "Logout01Icon",
+  "icon-quit": "ShutDownIcon",
   "icon-lock": "SquareLock02Icon",
-  "icon-library": "Grid2x2Icon",
+  "icon-library": "LibrariesIcon",
   "icon-home": "Home01Icon",
 };
 
