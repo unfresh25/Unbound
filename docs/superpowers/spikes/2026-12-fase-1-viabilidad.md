@@ -96,6 +96,6 @@ Comprobaciones del dueño: superadas (2026-12-10).
 ## Fase 4a: Steam de Mac
 
 - **Qué hay:** los juegos nativos del Steam de Mac (como *Hollow Knight*) salen junto a los de Windows, con la marca "Mac", su tiempo jugado y sus logros; se abren con `steam://rungameid/` y Unbound vuelve al cerrarlos. En la Biblioteca hay una tarjeta "Steam (Mac)" con sus opciones. Si un juego está en los dos Steam, gana el de Mac y en Gestionar se puede jugar la versión de Windows.
-- **Pruebas:** `swift test` pasa con 234 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
+- **Pruebas:** `swift test` pasa con 235 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
 
-Comprobaciones del dueño: pendientes.
+Comprobaciones del dueño: superadas (2026-12-11), también con mando.
