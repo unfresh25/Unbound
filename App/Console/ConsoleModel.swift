@@ -440,6 +440,8 @@ final class ConsoleModel {
                 NSApp.terminate(nil)
             case .installSteam:
                 await installSteam()
+            case .openMacSteam, .closeMacSteam, .switchCopy:
+                break  // wired with Mac Steam (task 5)
             }
         } catch {
             errorText = error.localizedDescription

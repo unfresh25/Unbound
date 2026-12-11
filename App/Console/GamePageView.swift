@@ -270,7 +270,7 @@ private struct PageTabBody: View {
 
     private var manageTab: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(PageOption.allCases.enumerated()), id: \.element) { i, option in
+            ForEach(Array(page.options.enumerated()), id: \.element) { i, option in
                 optionRow(option)
                     .entrance(shown, order: i, rise: 10, gap: 0.028)
             }
@@ -281,7 +281,7 @@ private struct PageTabBody: View {
         let focused = page.focus == .option(option)
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         return HStack {
-            Text(option.title)
+            Text(title(of: option))
             Spacer()
             if option == .favorite {
                 Text(item.isFavorite ? "Sí" : "No")
@@ -336,11 +336,13 @@ private extension PageTab {
     }
 }
 
-private extension PageOption {
-    var title: LocalizedStringKey {
-        switch self {
+extension PageTabBody {
+    /// The copy switch names the copy it would change to.
+    fileprivate func title(of option: PageOption) -> LocalizedStringKey {
+        switch option {
         case .favorite: "Favorito"
         case .files: "Ver archivos"
+        case .switchCopy: item.store == .mac ? "Jugar la versión de Windows" : "Jugar la versión de Mac"
         case .uninstall: "Desinstalar"
         }
     }

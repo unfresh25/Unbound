@@ -12,7 +12,8 @@ public enum ConsoleScreen: Sendable, Equatable {
 }
 
 public enum PageOption: Int, CaseIterable, Sendable {
-    case favorite, files, uninstall
+    /// `switchCopy` only shows for a game installed in both Steams; Desinstalar stays last.
+    case favorite, files, switchCopy, uninstall
 }
 
 public enum PageTab: Int, CaseIterable, Sendable {
@@ -38,6 +39,13 @@ public struct OpenPage: Sendable, Equatable {
     public internal(set) var lastLeft: PageFocus?
     /// Which achievements are unlocked, in display order; nil when the game shows none.
     public internal(set) var unlocked: [Bool]?
+    /// The game is installed in both Steams, so Gestionar offers to play the other copy.
+    public internal(set) var hasOtherCopy = false
+
+    /// Gestionar's options, top to bottom.
+    public var options: [PageOption] {
+        hasOtherCopy ? [.favorite, .files, .switchCopy, .uninstall] : [.favorite, .files, .uninstall]
+    }
 
     public init(itemID: String, tab: PageTab = .play, focus: PageFocus = .playButton, filter: AchievementFilter = .all) {
         self.itemID = itemID
@@ -54,8 +62,8 @@ public enum DialogKind: Sendable, Equatable {
     case openFailed(itemID: String)
     case foreignSteam(itemID: String)
     case closeSteamWhileDownloading
-    /// Steam's small menu, from the Steam cover in the Library.
-    case storeOptions
+    /// A Steam's small menu, from its cover in the Library.
+    case storeOptions(SteamStore)
 }
 
 public enum DialogOption: Sendable, Equatable {
@@ -89,6 +97,10 @@ public enum ConsoleCommand: Sendable, Equatable {
     case openSteam
     case installSteam
     case closeSteam
+    case openMacSteam
+    case closeMacSteam
+    /// Play the game's other copy (Windows instead of Mac, or back).
+    case switchCopy(String)
     case quit
     case dismissOpening
 }

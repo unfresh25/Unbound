@@ -11,9 +11,12 @@ import Testing
     ]
 
     func navigator(antiCheat: Set<String> = [], steamInstalled: Bool = true,
-                   tabs: [HomeTab] = tabs, library: [String] = ["a", "b", "c"]) -> ConsoleNavigator {
+                   tabs: [HomeTab] = tabs, library: [String] = ["a", "b", "c"],
+                   macSteamInstalled: Bool = false, macGames: Set<String> = [],
+                   withOtherCopy: Set<String> = []) -> ConsoleNavigator {
         var nav = ConsoleNavigator()
-        nav.update(tabs: tabs, library: library, antiCheat: antiCheat, steamInstalled: steamInstalled)
+        nav.update(tabs: tabs, library: library, antiCheat: antiCheat, steamInstalled: steamInstalled,
+                   macSteamInstalled: macSteamInstalled, macGames: macGames, withOtherCopy: withOtherCopy)
         nav.setLibraryColumns(3)
         return nav
     }
@@ -218,7 +221,7 @@ import Testing
         var nav = navigator()
         openLibrary(&nav)
         press(&nav, .up, .options)
-        #expect(nav.dialog?.kind == .storeOptions && nav.dialog?.options == [.openSteam, .closeSteam])
+        #expect(nav.dialog?.kind == .storeOptions(.windows) && nav.dialog?.options == [.openSteam, .closeSteam])
         #expect(press(&nav, .down, .confirm) == .closeSteam)
         #expect(nav.dialog == nil && nav.libraryStoreFocused)
         press(&nav, .options, .back)
@@ -850,5 +853,84 @@ import Testing
         nav.present(.closeSteamWhileDownloading)
         #expect(nav.dialog?.options == [.closeAnyway, .cancel])
         #expect(nav.handle(.confirm) == .closeSteam)
+    }
+
+    // MARK: - Mac Steam
+
+    @Test func macTileSitsRightOfSteam() {
+        var nav = navigator(macSteamInstalled: true)
+        openLibrary(&nav)
+        nav.focusStore()
+        #expect(nav.libraryStore == .windows)
+        _ = nav.handle(.right)
+        #expect(nav.libraryStore == .mac)
+        #expect(nav.lastDirection == 1)
+        #expect(nav.handle(.confirm) == .openMacSteam)
+        _ = nav.handle(.left)
+        #expect(nav.libraryStore == .windows)
+        #expect(nav.lastDirection == -1)
+        _ = nav.handle(.right); _ = nav.handle(.down)
+        #expect(nav.libraryStore == nil)
+        #expect(nav.libraryIndex == 0)
+    }
+
+    @Test func noMacTileWithoutMacSteam() {
+        var nav = navigator()
+        openLibrary(&nav); nav.focusStore()
+        _ = nav.handle(.right)
+        #expect(nav.libraryStore == .windows)
+    }
+
+    @Test func macStoreOptionsOpenAndCloseMacSteam() {
+        var nav = navigator(macSteamInstalled: true)
+        openLibrary(&nav); nav.focusStore(); _ = nav.handle(.right)
+        _ = nav.handle(.options)
+        #expect(nav.dialog?.kind == .storeOptions(.mac))
+        #expect(nav.handle(.confirm) == .openMacSteam)
+        _ = nav.handle(.options); _ = nav.handle(.down)
+        #expect(nav.handle(.confirm) == .closeMacSteam)
+    }
+
+    @Test func macStoreGoneMovesFocusAndClosesMenu() {
+        var nav = navigator(macSteamInstalled: true)
+        openLibrary(&nav); nav.focusStore(); _ = nav.handle(.right); _ = nav.handle(.options)
+        nav.update(tabs: Self.tabs, library: ["a", "b", "c"], antiCheat: [], steamInstalled: true, macSteamInstalled: false)
+        #expect(nav.libraryStore == .windows)
+        #expect(nav.dialog == nil)
+    }
+
+    @Test func failedMacGameOffersMacSteam() {
+        var nav = navigator(macGames: ["a"])
+        nav.present(.openFailed(itemID: "a"))
+        #expect(nav.handle(.confirm) == .openMacSteam)
+        nav.present(.openFailed(itemID: "b"))
+        #expect(nav.handle(.confirm) == .openSteam)
+    }
+
+    @Test func switchCopyOptionOnlyForGamesInBothSteams() {
+        var nav = navigator(withOtherCopy: ["a"])
+        _ = nav.handle(.options)                    // page of "a"
+        #expect(nav.page?.options == [.favorite, .files, .switchCopy, .uninstall])
+        nav.selectPageTab(.manage)
+        nav.focusPage(.option(.files)); _ = nav.handle(.down)
+        #expect(nav.page?.focus == .option(.switchCopy))
+        #expect(nav.handle(.confirm) == .switchCopy("a"))
+        _ = nav.handle(.back); _ = nav.handle(.right); _ = nav.handle(.options)   // page of "b"
+        #expect(nav.page?.options == [.favorite, .files, .uninstall])
+        nav.selectPageTab(.manage)
+        nav.focusPage(.option(.files)); _ = nav.handle(.down)
+        #expect(nav.page?.focus == .option(.uninstall))
+        #expect(!(nav.page?.canFocus(.option(.switchCopy)) ?? true))
+    }
+
+    @Test func followKeepsThePageOnTheGame() {
+        var nav = navigator(withOtherCopy: ["a"])
+        _ = nav.handle(.options); nav.selectPageTab(.manage)
+        nav.follow(itemID: "a", to: "a2")
+        nav.update(tabs: [HomeTab(genre: nil, games: ["a2", "b", "c"])], library: ["a2", "b", "c"], antiCheat: [],
+                   steamInstalled: true, withOtherCopy: ["a2"])
+        #expect(nav.page?.itemID == "a2")
+        #expect(nav.page?.tab == .manage)
+        #expect(nav.page?.options.contains(.switchCopy) == true)
     }
 }

@@ -90,7 +90,7 @@ struct LibraryView: View {
         .onAppear { shown = true }
         .overlayPreferenceValue(StoreAnchorKey.self) { anchor in
             GeometryReader { geo in
-                if let dialog = nav.dialog, dialog.kind == .storeOptions, let anchor {
+                if let dialog = nav.dialog, case .storeOptions = dialog.kind, let anchor {
                     let tile = geo[anchor]
                     ZStack(alignment: .topLeading) {
                         // A click anywhere else closes Steam's menu.
@@ -105,8 +105,8 @@ struct LibraryView: View {
                     }
                 }
             }
-            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: nav.dialog?.kind == .storeOptions ? 0.15 : 0.12),
-                       value: nav.dialog?.kind == .storeOptions)
+            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: nav.showsStoreMenu ? 0.15 : 0.12),
+                       value: nav.showsStoreMenu)
         }
     }
 
@@ -242,5 +242,12 @@ private struct StoreOptionsMenu: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(focused ? .isSelected : [])
+    }
+}
+
+private extension ConsoleNavigator {
+    /// A store cover's small menu is open.
+    var showsStoreMenu: Bool {
+        if case .storeOptions = dialog?.kind { true } else { false }
     }
 }

@@ -9,15 +9,22 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var library: [String] = []
     public private(set) var libraryIndex = 0
     public private(set) var libraryColumns = 1
-    /// In the Library, focus is on the Steam cover above the games (always, when there are none).
-    public private(set) var libraryStoreFocused = false
+    /// In the Library, the store cover with focus, above the games: Steam (always, when there
+    /// are no games) or Steam (Mac) to its right.
+    public private(set) var libraryStore: SteamStore?
+    public var libraryStoreFocused: Bool { libraryStore != nil }
     /// Which way the last move went: -1 back (←, ↑, LB, an earlier item), 1 forward, 0 when the
     /// last change opened or closed something. Actions that move nothing leave it as it was.
     public private(set) var lastDirection = 0
     public private(set) var page: OpenPage?
     public private(set) var dialog: Dialog?
     public private(set) var steamInstalled = true
+    public private(set) var macSteamInstalled = false
     public private(set) var antiCheat: Set<String> = []
+    /// Games that come from Mac Steam.
+    public private(set) var macGames: Set<String> = []
+    /// Games installed in both Steams.
+    public private(set) var withOtherCopy: Set<String> = []
 
     public init() {}
 
@@ -36,14 +43,15 @@ public struct ConsoleNavigator: Sendable, Equatable {
         if let page { return page.itemID }
         switch screen {
         case .home: return homeGame
-        case .library: return libraryStoreFocused ? nil : libraryGame
+        case .library: return libraryStore == nil ? libraryGame : nil
         }
     }
 
     // MARK: - Updates from the app
 
     /// Keeps the tab by genre and the focus by game id; a vanished tab falls back to "Todos".
-    public mutating func update(tabs newTabs: [HomeTab], library newLibrary: [String], antiCheat: Set<String>, steamInstalled: Bool) {
+    public mutating func update(tabs newTabs: [HomeTab], library newLibrary: [String], antiCheat: Set<String>, steamInstalled: Bool,
+                                macSteamInstalled: Bool = false, macGames: Set<String> = [], withOtherCopy: Set<String> = []) {
         let genreID = tabs.indices.contains(tabIndex) ? tabs[tabIndex].genre?.id : nil
         let homeID = homeGame
         let libraryID = libraryGame
@@ -52,6 +60,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
         library = newLibrary
         self.antiCheat = antiCheat
         self.steamInstalled = steamInstalled
+        self.macSteamInstalled = macSteamInstalled
+        self.macGames = macGames
+        self.withOtherCopy = withOtherCopy
 
         tabIndex = tabs.firstIndex { $0.genre?.id == genreID } ?? 0
         railIndex = Self.index(of: homeID, in: homeGames, clamping: railIndex)
@@ -60,9 +71,16 @@ public struct ConsoleNavigator: Sendable, Equatable {
         if let id = page?.itemID, !library.contains(id), !tabs.contains(where: { $0.games.contains(id) }) {
             page = nil
         }
-        if library.isEmpty { libraryStoreFocused = true }
-        // Steam's menu has nothing to open or close once Steam is gone.
-        if dialog?.kind == .storeOptions, !steamInstalled { dialog = nil }
+        if var open = page {
+            open.setHasOtherCopy(withOtherCopy.contains(open.itemID))
+            page = open
+        }
+        if libraryStore == .mac, !macSteamInstalled { libraryStore = .windows }
+        if library.isEmpty, libraryStore == nil { libraryStore = .windows }
+        // A Steam's menu has nothing to open or close once that Steam is gone.
+        if case .storeOptions(let store) = dialog?.kind, !(store == .mac ? macSteamInstalled : steamInstalled) {
+            dialog = nil
+        }
     }
 
     /// Which of the open page's achievements are unlocked, in display order; nil (or none) when
@@ -85,7 +103,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case .library:
             guard let i = library.firstIndex(of: itemID) else { return }
             libraryIndex = i
-            libraryStoreFocused = false
+            libraryStore = nil
         case .home:
             if let i = homeGames.firstIndex(of: itemID) {
                 railIndex = i
@@ -122,14 +140,21 @@ public struct ConsoleNavigator: Sendable, Equatable {
         guard isScreenFocused(.library), library.indices.contains(index) else { return }
         note(from: libraryPosition, to: index)
         libraryIndex = index
-        libraryStoreFocused = false
+        libraryStore = nil
     }
 
-    /// A click on the Steam cover in the Library.
-    public mutating func focusStore() {
-        guard isScreenFocused(.library) else { return }
-        note(from: libraryPosition, to: -1)
-        libraryStoreFocused = true
+    /// A click on a store cover in the Library (Steam unless said otherwise).
+    public mutating func focusStore(_ store: SteamStore = .windows) {
+        guard isScreenFocused(.library), store == .windows || macSteamInstalled else { return }
+        note(from: libraryPosition, to: Self.position(of: store))
+        libraryStore = store
+    }
+
+    /// The other copy of the open page's game now has `new` as its id: the page stays on it.
+    public mutating func follow(itemID old: String, to new: String) {
+        guard var open = page, open.itemID == old else { return }
+        open.itemID = new
+        page = open
     }
 
     /// A click on a control of the open game page's current tab.
@@ -189,9 +214,13 @@ public struct ConsoleNavigator: Sendable, Equatable {
         homeGames.indices.contains(railIndex) ? homeGames[railIndex] : nil
     }
 
-    /// The Library's focus as one number: Steam is -1, above every game.
+    /// The Library's focus as one number: Steam is -2 and Steam (Mac) -1, above every game.
     private var libraryPosition: Int {
-        libraryStoreFocused ? -1 : libraryIndex
+        libraryStore.map(Self.position(of:)) ?? libraryIndex
+    }
+
+    private static func position(of store: SteamStore) -> Int {
+        store == .windows ? -2 : -1
     }
 
     /// Remembers which way focus went, only when it actually moved.
@@ -235,13 +264,14 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private mutating func openPage(_ id: String) {
         page = OpenPage(itemID: id)
+        page?.setHasOtherCopy(withOtherCopy.contains(id))
         lastDirection = 0
     }
 
     /// Opens the Library on the game focused now, if it is there; on Steam when there are no games.
     private mutating func openLibrary() {
         libraryIndex = focusedItemID.flatMap { library.firstIndex(of: $0) } ?? 0
-        libraryStoreFocused = library.isEmpty
+        libraryStore = library.isEmpty ? .windows : nil
         page = nil
         screen = .library
         lastDirection = 0
@@ -288,7 +318,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         }
         let before = libraryPosition
         defer { note(from: before, to: libraryPosition) }
-        if libraryStoreFocused { return handleStore(action) }
+        if let store = libraryStore { return handleStore(store, action) }
         guard !library.isEmpty else { return nil }
         let column = libraryIndex % libraryColumns
         switch action {
@@ -298,7 +328,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
             if libraryIndex - libraryColumns >= 0 {
                 libraryIndex -= libraryColumns
             } else {
-                libraryStoreFocused = true  // the first row sits under Steam
+                libraryStore = .windows  // the first row sits under Steam
             }
         case .down:
             if libraryIndex + libraryColumns < library.count {
@@ -313,17 +343,26 @@ public struct ConsoleNavigator: Sendable, Equatable {
         return nil
     }
 
-    /// The Steam cover: open it (or install it), its small menu, or down to the first game.
-    private mutating func handleStore(_ action: ConsoleAction) -> ConsoleCommand? {
-        switch action {
-        case .down:
+    /// A store cover: open it (or install Steam), its small menu, the other cover beside it, or
+    /// down to the first game.
+    private mutating func handleStore(_ store: SteamStore, _ action: ConsoleAction) -> ConsoleCommand? {
+        switch (store, action) {
+        case (_, .down):
             guard !library.isEmpty else { return nil }
-            libraryStoreFocused = false
+            libraryStore = nil
             libraryIndex = 0
-        case .confirm:
+        case (.windows, .right):
+            if macSteamInstalled { libraryStore = .mac }
+        case (.mac, .left):
+            libraryStore = .windows
+        case (.windows, .confirm):
             return steamInstalled ? .openSteam : .installSteam
-        case .options:
-            if steamInstalled { present(.storeOptions) }
+        case (.mac, .confirm):
+            return .openMacSteam
+        case (.windows, .options):
+            if steamInstalled { present(.storeOptions(.windows)) }
+        case (.mac, .options):
+            present(.storeOptions(.mac))
         default: break
         }
         return nil
@@ -343,6 +382,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
             return switch option {
             case .favorite: .toggleFavorite(id)
             case .files: .revealFiles(id)
+            case .switchCopy: .switchCopy(id)
             case .uninstall: .uninstall(id)
             }
         default:
@@ -392,6 +432,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private func command(for option: DialogOption, in kind: DialogKind) -> ConsoleCommand? {
         switch (option, kind) {
+        case (.openSteam, .storeOptions(.mac)): .openMacSteam
+        case (.closeSteam, .storeOptions(.mac)): .closeMacSteam
+        case (.openSteam, .openFailed(let id)) where macGames.contains(id): .openMacSteam
         case (.openSteam, _): .openSteam
         case (.closeSteam, _), (.closeAnyway, _): .closeSteam
         case (.quit, _): .quit
@@ -422,7 +465,8 @@ extension OpenPage {
 
     func canFocus(_ target: PageFocus) -> Bool {
         switch (target, tab) {
-        case (.playButton, _), (.filter, .achievements), (.option, .manage): true
+        case (.playButton, _), (.filter, .achievements): true
+        case (.option(let o), .manage): options.contains(o)
         case (.achievement(let i), .achievements): (0..<achievementCount).contains(i)
         default: false
         }
@@ -439,6 +483,13 @@ extension OpenPage {
         guard newTab != tab, tabs.contains(newTab) else { return }
         tab = newTab
         if focus != .playButton { move(to: firstLeft ?? .playButton) }
+    }
+
+    /// Without the other copy, a focus on its option moves to the one above it.
+    mutating func setHasOtherCopy(_ value: Bool) {
+        hasOtherCopy = value
+        if !value, focus == .option(.switchCopy) { focus = .option(.files) }
+        if !value, lastLeft == .option(.switchCopy) { lastLeft = .option(.files) }
     }
 
     mutating func setAchievements(_ flags: [Bool]?) {
@@ -503,9 +554,9 @@ extension OpenPage {
         case (.achievement(let i), .down):
             return i + 2 < count ? .achievement(i + 2) : nil
         case (.option(let o), .up):
-            return PageOption(rawValue: o.rawValue - 1).map(PageFocus.option)
+            return options.firstIndex(of: o).flatMap { options.indices.contains($0 - 1) ? .option(options[$0 - 1]) : nil }
         case (.option(let o), .down):
-            return PageOption(rawValue: o.rawValue + 1).map(PageFocus.option)
+            return options.firstIndex(of: o).flatMap { options.indices.contains($0 + 1) ? .option(options[$0 + 1]) : nil }
         case (.option, .right):
             return .playButton
         default:
