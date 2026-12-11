@@ -740,10 +740,19 @@ final class ConsoleModel {
         return await PlayWatch.anyRunning(installDirNames: windowsGames.map(\.installDir.lastPathComponent), prefix: steam.prefix)
     }
 
+    /// Whether Unbound is watching a Windows game it installed (opening or playing): it runs in its
+    /// own bottle, so Steam's state says nothing about it.
+    var watchedWindowsGameRunning: Bool {
+        switch tracker.phase {
+        case .opening(let id, _), .playing(let id, _): item(id)?.isWindowsGame == true
+        case .idle, .failed: false
+        }
+    }
+
     func quitPlan(systemShuttingDown: Bool) async -> QuitPlan {
         let gameRunning = await gameIsRunning()
-        return QuitPlan(steamRunning: steamIsRunning, downloading: steamIsDownloading,
-                        gameRunning: gameRunning, systemShuttingDown: systemShuttingDown)
+        return QuitPlan(steamRunning: steamIsRunning, downloading: steamIsDownloading, gameRunning: gameRunning,
+                        watchedGameRunning: watchedWindowsGameRunning, systemShuttingDown: systemShuttingDown)
     }
 
     // MARK: - Installing Steam
@@ -827,6 +836,14 @@ final class ConsoleModel {
                     let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
                     wine = await runtimes.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
                 }
+                // A cancel that came while the installer was finishing: the game goes too.
+                if gameInstallCancelling || Task.isCancelled {
+                    if case .installed(let installed) = outcome { await installer.abandon(bottleID: installed.bottleID) }
+                    if case .choose(let choice) = outcome { await installer.abandon(bottleID: choice.bottleID) }
+                    gameInstall = nil
+                    gameInstallCancelling = false
+                    return
+                }
                 switch outcome {
                 case .installed(let installed): finishGameInstall(installed)
                 case .choose(let choice): gameInstall = .choosing(choice, focused: 0)
@@ -906,9 +923,17 @@ final class ConsoleModel {
         return true
     }
 
-    /// Deletes the game's bottle, saved games included; the page asked first. Never while it runs.
+    /// Deletes the game's bottle, saved games included; the page asked first. Never while it runs,
+    /// however it was started.
     private func uninstallWindowsGame(_ id: String, bottleID: String) async throws {
-        if case .playing(let playing, _) = tracker.phase, playing == id {
+        let watched: Bool = switch tracker.phase {
+        case .opening(let watchedID, _), .playing(let watchedID, _): watchedID == id
+        case .idle, .failed: false
+        }
+        let folder = WindowsGameStore(paths: paths).all().first { $0.bottleID == bottleID }?.game.folder
+        var running = watched
+        if !running, let folder { running = await PlayWatch.isRunning(gameFolder: folder, prefix: paths.bottle(bottleID)) }
+        if running {
             flash(String(localized: "Cierra \(item(id)?.name ?? "") antes de desinstalarlo"))
             return
         }

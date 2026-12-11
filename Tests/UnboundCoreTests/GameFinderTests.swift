@@ -85,6 +85,27 @@ import Testing
         ]))
     }
 
+    @Test func installerLeftoversAndPrerequisitesAreNotCandidates() throws {
+        let c = try Fixtures.tempDir()
+        let before = GameFinder.executables(in: c)
+        try put(c, "Games/Game/Game.exe", bytes: 90)
+        try put(c, "Games/Game/Setup.exe")
+        try put(c, "Games/Game/installer.exe")
+        try put(c, "Games/Game/oalinst.exe")
+        try put(c, "Games/Game/PhysX_9.21_SystemSoftware.exe")
+        try put(c, "Games/Game/UE4PrereqSetup_x64.exe")
+        try put(c, "Games/Game/UE5PrereqSetup_x64.exe")
+        try put(c, "Games/Game/dxwebsetup.exe")
+        try put(c, "Games/Game/xnafx40_redist.exe")
+        try put(c, "Program Files (x86)/InstallShield Installation Information/{X}/setup.exe")
+        try put(c, "ProgramData/Package Cache/{Y}/thing.exe")
+        try put(c, "ProgramData/GOG.com/supportInstaller/7/tool.exe")
+        try put(c, "users/crossover/Temp/is-ABC/helper.exe")
+        #expect(GameFinder.find(in: c, before: before) == .candidates([
+            GameCandidate(exe: "Games/Game/Game.exe", bytes: 90),
+        ]))
+    }
+
     @Test func nothingNewIsNoCandidates() throws {
         let c = try Fixtures.tempDir()
         try put(c, "Games/Old/old.exe")

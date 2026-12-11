@@ -68,7 +68,7 @@ public struct InstallerScanner: Sendable {
         guard ext == "exe" || ext == "msi" else { return nil }
         let lower = url.lastPathComponent.lowercased()
         // Patches need a game already installed; GOG Galaxy and Steam aren't games.
-        guard !lower.hasPrefix("patch_"), !lower.hasPrefix("gog_galaxy"), lower != "steamsetup.exe" else { return nil }
+        guard !lower.hasPrefix("patch_"), !lower.hasPrefix("gog_galaxy"), !lower.hasPrefix("steamsetup") else { return nil }
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
               values.isRegularFile == true else { return nil }
         let companions = companions(of: url).reduce(Int64(0)) { total, bin in

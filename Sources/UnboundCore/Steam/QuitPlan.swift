@@ -7,11 +7,15 @@ public enum QuitPlan: Sendable, Equatable {
     case waitForGame
     case waitForDownload
 
-    public init(steamRunning: Bool, downloading: Bool, gameRunning: Bool, systemShuttingDown: Bool) {
-        if !steamRunning {
+    /// `watchedGameRunning`: a Windows game Unbound started in its own bottle, which Steam's state says nothing about.
+    public init(steamRunning: Bool, downloading: Bool, gameRunning: Bool, watchedGameRunning: Bool,
+                systemShuttingDown: Bool) {
+        if systemShuttingDown {
+            self = steamRunning ? .closeSteamThenQuit : .quitNow
+        } else if watchedGameRunning {
+            self = .waitForGame
+        } else if !steamRunning {
             self = .quitNow
-        } else if systemShuttingDown {
-            self = .closeSteamThenQuit
         } else if gameRunning {
             self = .waitForGame
         } else if downloading {

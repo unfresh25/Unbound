@@ -117,6 +117,18 @@ import Testing
         #expect(try await bottles(runner).isEmpty)
     }
 
+    @Test(arguments: [Int32(3010), 1641])
+    func aRebootRequestCountsAsSuccess(code: Int32) async throws {
+        let runner = FakeProcessRunner(results: [.init(exitCode: 0, output: ""), .init(exitCode: code, output: "")])
+        runner.onRun = Self.onInstaller(["Program Files/Tool/Tool.exe": "MZ"])
+        let file = try installerFile("tool.msi", kind: "other")
+        let outcome = try await installer(runner).install(file, progress: { _ in })
+        guard case .installed = outcome else {
+            Issue.record("expected an installed game, got \(outcome)")
+            return
+        }
+    }
+
     @Test func anInstallWithNoGameLeavesNoBottle() async throws {
         let runner = FakeProcessRunner()
         let file = try installerFile("setup_x_1.0_(1).exe")

@@ -33,15 +33,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if quitApproved { return .terminateNow }
 
-        // Quitting mid-install: stop the installer and remove its half-made bottle.
-        if model.gameInstall != nil {
-            Task {
-                await model.cancelGameInstall()
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
-            return .terminateLater
-        }
-
         if model.installStep != nil {
             Task {
                 await model.abandonSteamInstall()
@@ -53,6 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard waitingToQuit == nil else { return .terminateCancel }
         let shuttingDown = systemShuttingDown
         Task {
+            // Quitting mid-install: stop the installer and remove its half-made bottle, then
+            // quit as usual (Steam or a game may still be running).
+            if model.gameInstall != nil { await model.cancelGameInstall() }
             switch await model.quitPlan(systemShuttingDown: shuttingDown) {
             case .quitNow:
                 NSApp.reply(toApplicationShouldTerminate: true)

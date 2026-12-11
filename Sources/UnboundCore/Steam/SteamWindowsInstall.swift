@@ -43,6 +43,8 @@ public struct SteamWindowsInstall: Sendable, Equatable {
         bottles
             .map { SteamWindowsInstall(bottle: $0, prefix: paths.bottle($0.id)) }
             .filter { FileManager.default.fileExists(atPath: $0.steamExe.path) }
+            // A game's bottle can hold a copy of steam.exe (some games ship one); it isn't Steam's.
+            .filter { !WindowsGameStore(paths: paths).isGameBottle($0.bottle.id) }
             .max { $0.bottle.createdAt < $1.bottle.createdAt }
     }
 }

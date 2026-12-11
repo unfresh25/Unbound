@@ -105,7 +105,8 @@ public struct GameInstaller: Sendable {
             let result = try await runInstaller(spec, bottle: bottle, bottles: bottles,
                                                 watching: installRoot.map { driveC.appending(path: $0) }, progress: progress)
             try Task.checkCancellation()
-            guard result.exitCode == 0 else { throw GameInstallError.installerFailed(exitCode: result.exitCode) }
+            // 3010 and 1641: installed, and asks for a restart Wine doesn't need.
+            guard [0, 3010, 1641].contains(result.exitCode) else { throw GameInstallError.installerFailed(exitCode: result.exitCode) }
 
             progress(.finding)
             switch GameFinder.find(in: driveC, before: before) {

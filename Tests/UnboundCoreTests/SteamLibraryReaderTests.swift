@@ -19,6 +19,20 @@ import Testing
         #expect(SteamWindowsInstall.locate(in: [plain.bottle], paths: paths) == nil)
     }
 
+    @Test func aGameBottleIsNotSteamsEvenWithSteamInside() throws {
+        let paths = AppPaths.temp()
+        let steam = try FakeSteamBottle(paths: paths, id: "steam", createdAt: Date(timeIntervalSince1970: 100))
+        let game = try FakeSteamBottle(paths: paths, id: "game", createdAt: Date(timeIntervalSince1970: 200))
+        let store = WindowsGameStore(paths: paths)
+        try store.save(WindowsGame(name: "Game", exe: "Games/Game/Game.exe", folder: "Games/Game", arguments: [],
+                                   gogID: nil, steamAppID: nil, artSearched: false, installedAt: .distantPast),
+                       bottleID: game.bottle.id)
+        let installing = try FakeSteamBottle(paths: paths, id: "installing", createdAt: Date(timeIntervalSince1970: 300))
+        try store.markInstalling(installing.bottle.id)
+        let found = SteamWindowsInstall.locate(in: [steam.bottle, game.bottle, installing.bottle], paths: paths)
+        #expect(found?.bottle.id == "steam")
+    }
+
     @Test func translatesOtherDriveLetters() throws {
         let fake = try FakeSteamBottle()
         let target = try Fixtures.tempDir().appending(path: "Juegos Ñ")

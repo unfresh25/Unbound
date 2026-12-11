@@ -75,6 +75,12 @@ public struct WindowsGameStore: Sendable {
         try FileManager.default.removeItem(at: paths.bottle(bottleID).appending(path: Self.installingName))
     }
 
+    /// Whether the bottle holds a game, installed or being installed.
+    public func isGameBottle(_ bottleID: String) -> Bool {
+        isInstalling(bottleID)
+            || FileManager.default.fileExists(atPath: paths.bottle(bottleID).appending(path: Self.fileName).path)
+    }
+
     /// Bottles whose install never finished.
     public func unfinished() -> [String] {
         bottleIDs().filter(isInstalling)

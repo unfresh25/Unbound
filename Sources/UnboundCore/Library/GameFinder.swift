@@ -109,15 +109,21 @@ public enum GameFinder {
         return GOGGame(name: info.name, exe: exe, folder: folder, arguments: arguments, gogID: info.gameId)
     }
 
-    private static let helperFolders: Set<String> = ["redist", "__redist", "_commonredist", "directx", "__installer", "__support"]
-    private static let helperPrefixes = ["unins", "uninstall", "vcredist", "vc_redist", "dxsetup", "dotnet", "ndp"]
+    private static let helperFolders: Set<String> = [
+        "redist", "__redist", "_commonredist", "directx", "__installer", "__support",
+        "installshield installation information", "package cache", "temp",
+    ]
+    private static let helperPrefixes = [
+        "unins", "uninstall", "vcredist", "vc_redist", "dxsetup", "dotnet", "ndp", "setup", "install",
+        "oalinst", "physx", "ue4prereqsetup", "ue5prereqsetup", "dxwebsetup", "xnafx",
+    ]
     private static let helperParts = ["crashhandler", "crashpad", "crashreport"]
 
     /// Uninstallers, crash reporters and the runtimes games bring along.
     private static func isHelper(_ path: String) -> Bool {
         let parts = path.lowercased().split(separator: "/").map(String.init)
         guard let name = parts.last else { return true }
-        if parts.dropLast().contains(where: helperFolders.contains) { return true }
+        if parts.first == "programdata" || parts.dropLast().contains(where: helperFolders.contains) { return true }
         return helperPrefixes.contains { name.hasPrefix($0) } || helperParts.contains { name.contains($0) }
     }
 

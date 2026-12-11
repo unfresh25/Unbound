@@ -37,6 +37,7 @@ import Testing
         try file(dir, "Game B/patch_b_2.0_(2)_to_2.1_(3).exe")
         try file(dir, "GOG_Galaxy_The_Last_Spell.exe")
         try file(dir, "SteamSetup.exe")
+        try file(dir, "SteamSetup (1).exe")
         try file(dir, "notes.pdf")
         try file(dir, "tool.msi")
         let names = InstallerScanner(folder: dir).installers().map(\.name).sorted()
