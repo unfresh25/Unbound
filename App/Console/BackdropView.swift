@@ -186,7 +186,7 @@ struct PaletteGradient<Content: View>: View {
             }
         }
         .task(id: "\(item.id)/\(source.rawValue)") {
-            let key = "\(item.appID)/\(source.rawValue)"
+            let key = "\(item.artKey)/\(source.rawValue)"
             if let cached = ArtworkPalette.cache[key] {
                 color = cached.map(Color.init)
                 return

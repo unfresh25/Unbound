@@ -1,9 +1,16 @@
 import Foundation
 
+/// Where a game comes from.
+public enum GameOrigin: Sendable, Equatable {
+    case steam(appID: Int, store: SteamStore)
+    /// An app in the Mac's Applications folders.
+    case macApp(bundleID: String)
+}
+
 /// A game in Unbound's library, as the console shows it.
 public struct LibraryItem: Sendable, Equatable, Identifiable {
     public var id: String
-    public var appID: Int
+    public var origin: GameOrigin
     public var name: String
     public var installDir: URL
     public var sizeOnDisk: Int64
@@ -11,12 +18,12 @@ public struct LibraryItem: Sendable, Equatable, Identifiable {
     public var playtimeMinutes: Int?
     public var isFavorite: Bool
     public var hasAntiCheat: Bool
-    public var store: SteamStore
+    public var isHidden: Bool
 
-    public init(id: String, appID: Int, name: String, installDir: URL, sizeOnDisk: Int64, lastPlayed: Date?,
-                playtimeMinutes: Int?, isFavorite: Bool, hasAntiCheat: Bool, store: SteamStore = .windows) {
+    public init(id: String, origin: GameOrigin, name: String, installDir: URL, sizeOnDisk: Int64, lastPlayed: Date?,
+                playtimeMinutes: Int?, isFavorite: Bool, hasAntiCheat: Bool = false, isHidden: Bool = false) {
         self.id = id
-        self.appID = appID
+        self.origin = origin
         self.name = name
         self.installDir = installDir
         self.sizeOnDisk = sizeOnDisk
@@ -24,8 +31,41 @@ public struct LibraryItem: Sendable, Equatable, Identifiable {
         self.playtimeMinutes = playtimeMinutes
         self.isFavorite = isFavorite
         self.hasAntiCheat = hasAntiCheat
-        self.store = store
+        self.isHidden = isHidden
     }
+
+    /// A game from one of the Steams.
+    public init(id: String, appID: Int, name: String, installDir: URL, sizeOnDisk: Int64, lastPlayed: Date?,
+                playtimeMinutes: Int?, isFavorite: Bool, hasAntiCheat: Bool, store: SteamStore = .windows) {
+        self.init(id: id, origin: .steam(appID: appID, store: store), name: name, installDir: installDir,
+                  sizeOnDisk: sizeOnDisk, lastPlayed: lastPlayed, playtimeMinutes: playtimeMinutes,
+                  isFavorite: isFavorite, hasAntiCheat: hasAntiCheat)
+    }
+
+    /// The game's number in Steam; nil for a Mac app.
+    public var appID: Int? {
+        if case .steam(let appID, _) = origin { appID } else { nil }
+    }
+
+    /// The Steam it comes from; nil for a Mac app.
+    public var store: SteamStore? {
+        if case .steam(_, let store) = origin { store } else { nil }
+    }
+
+    /// Runs natively, outside Wine.
+    public var isMac: Bool { store != .windows }
+
+    /// What its artwork is filed under. The two copies of a Steam game share it.
+    public var artKey: String {
+        switch origin {
+        case .steam(let appID, _): "\(appID)"
+        case .macApp(let bundleID): bundleID
+        }
+    }
+
+    private static let macAppPrefix = "mac-app:"
+    public static func macAppID(_ bundleID: String) -> String { macAppPrefix + bundleID }
+    static func isMacApp(_ id: String) -> Bool { id.hasPrefix(macAppPrefix) }
 
     public static func steamWindowsID(_ appID: Int) -> String { "steam-win:\(appID)" }
     public static func steamMacID(_ appID: Int) -> String { "steam-mac:\(appID)" }
@@ -72,28 +112,44 @@ public enum Library {
         }
     }
 
+    /// The Mac apps as games. Only Unbound knows how long they were played. `sizes` is by item id;
+    /// one not measured yet counts as 0.
+    public static func compose(macApps: [MacApp], sizes: [String: Int64], state: LibraryState) -> [LibraryItem] {
+        macApps.map { app in
+            let id = LibraryItem.macAppID(app.bundleID)
+            let sessions = state.sessions.filter { $0.itemID == id }
+            let past = state.pastPlay[id]
+            let seconds = sessions.reduce(past?.seconds ?? 0) { $0 + $1.end.timeIntervalSince($1.start) }
+            return LibraryItem(id: id, origin: .macApp(bundleID: app.bundleID), name: app.name, installDir: app.url,
+                               sizeOnDisk: sizes[id] ?? 0,
+                               lastPlayed: (sessions.map(\.start) + [past?.lastStart].compactMap { $0 }).max(),
+                               playtimeMinutes: sessions.isEmpty && past == nil ? nil : Int(seconds / 60),
+                               isFavorite: state.favorites.contains(id), isHidden: state.hidden.contains(id))
+        }
+    }
+
     /// One entry per game: the Mac copy wins unless the owner chose to play the Windows one.
     public static func merge(windows: [LibraryItem], mac: [LibraryItem], preferWindows: Set<Int>) -> MergedLibrary {
-        let macByApp = Dictionary(mac.map { ($0.appID, $0) }, uniquingKeysWith: { a, _ in a })
-        let windowsApps = Set(windows.map(\.appID))
+        let macByApp = Dictionary(mac.compactMap { item in item.appID.map { ($0, item) } }, uniquingKeysWith: { a, _ in a })
+        let windowsApps = Set(windows.compactMap(\.appID))
         var items: [LibraryItem] = []
         var withOtherCopy: Set<String> = []
         for item in windows {
-            guard let macItem = macByApp[item.appID] else {
+            guard let appID = item.appID, let macItem = macByApp[appID] else {
                 items.append(item)
                 continue
             }
-            let chosen = preferWindows.contains(item.appID) ? item : macItem
+            let chosen = preferWindows.contains(appID) ? item : macItem
             items.append(chosen)
             withOtherCopy.insert(chosen.id)
         }
-        items += mac.filter { !windowsApps.contains($0.appID) }
+        items += mac.filter { item in !(item.appID.map(windowsApps.contains) ?? false) }
         return MergedLibrary(items: items, withOtherCopy: withOtherCopy)
     }
 
-    /// Favorites first, then most recently played; never-played games last.
+    /// Favorites first, then most recently played; never-played games last. Hidden games stay out.
     public static func homeRail(_ items: [LibraryItem], limit: Int = 10) -> [LibraryItem] {
-        Array(items.sorted { a, b in
+        Array(items.filter { !$0.isHidden }.sorted { a, b in
             if a.isFavorite != b.isFavorite { return a.isFavorite }
             switch (a.lastPlayed, b.lastPlayed) {
             case let (x?, y?) where x != y: return x > y
@@ -104,9 +160,10 @@ public enum Library {
         }.prefix(limit))
     }
 
-    /// Favorites first, then alphabetical.
+    /// Favorites first, then alphabetical; hidden games after all the others.
     public static func grid(_ items: [LibraryItem]) -> [LibraryItem] {
         items.sorted { a, b in
+            if a.isHidden != b.isHidden { return b.isHidden }
             if a.isFavorite != b.isFavorite { return a.isFavorite }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
@@ -133,7 +190,7 @@ extension Library {
         var members: [String: [String]] = [:]
         for item in ordered {
             var seen = Set<String>()
-            for genre in genres[item.appID] ?? [] where seen.insert(genre.id).inserted {
+            for genre in item.appID.flatMap({ genres[$0] }) ?? [] where seen.insert(genre.id).inserted {
                 if names[genre.id] == nil { names[genre.id] = genre }
                 members[genre.id, default: []].append(item.id)
             }

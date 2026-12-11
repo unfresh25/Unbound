@@ -26,7 +26,7 @@ struct ArtworkImage<Fallback: View>: View {
             }
         }
         .task(id: "\(item.id)/\(kind.rawValue)") {
-            let key = "\(item.appID)/\(kind.rawValue)" as NSString
+            let key = "\(item.artKey)/\(kind.rawValue)" as NSString
             if let cached = ArtworkCache.shared.object(forKey: key) {
                 image = cached.image
                 return

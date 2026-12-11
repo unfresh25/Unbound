@@ -111,14 +111,15 @@ final class ConsoleModel {
     }
 
     func artwork(_ kind: ArtworkKind, for item: LibraryItem) async -> URL? {
-        await artworkResolver.resolve(kind, appID: item.appID)
+        guard let appID = item.appID else { return nil }
+        return await artworkResolver.resolve(kind, appID: appID)
     }
 
     /// The colour icon once unlocked, the grey one while pending; none for a hidden pending one.
     func achievementIcon(_ achievement: Achievement, for item: LibraryItem) async -> URL? {
-        if achievement.hidden, !achievement.isUnlocked { return nil }
+        guard let appID = item.appID, !achievement.hidden || achievement.isUnlocked else { return nil }
         let file = achievement.isUnlocked ? achievement.icon : achievement.iconGray
-        return await achievementIcons.resolve(appID: item.appID, file: file)
+        return await achievementIcons.resolve(appID: appID, file: file)
     }
 
     /// Unlocked of total for the open page; nil when its achievements are unknown or there are none.
@@ -173,7 +174,7 @@ final class ConsoleModel {
         let merged = Library.merge(windows: windows, mac: mac, preferWindows: state.preferWindows)
         items = merged.items
         withOtherCopy = merged.withOtherCopy
-        let appIDs = items.map(\.appID)
+        let appIDs = items.compactMap(\.appID)
         storeInfo = storeService.cached(appIDs)
         updateNavigator()
 
@@ -372,7 +373,7 @@ final class ConsoleModel {
         guard navigator.screen == .home, navigator.page == nil, navigator.dialog == nil,
               let item = focusedItem, NSApp.isActive, !tracker.isWatching,
               !isInstallingSteam, !isQuitting else { return nil }
-        guard let trailer = storeInfo[item.appID]?.trailer, !failedTrailers.contains(trailer) else { return nil }
+        guard let trailer = item.appID.flatMap({ storeInfo[$0] })?.trailer, !failedTrailers.contains(trailer) else { return nil }
         return trailer
     }
 
@@ -392,8 +393,9 @@ final class ConsoleModel {
     /// `keepingOnFailure`: an unreadable result leaves the list the page already has (Steam may
     /// still be writing the file); with `retry` it asks once more 5 s later.
     private func readAchievements(itemID: String, keepingOnFailure: Bool = false, retry: Bool = false) {
-        guard let item = item(itemID), let reader = reader(for: item.store) else { return }
-        let appID = item.appID, owner = owners[item.store]
+        guard let item = item(itemID), let appID = item.appID, let store = item.store,
+              let reader = reader(for: store) else { return }
+        let owner = owners[store]
         let languages = storeLanguage == "spanish" ? ["spanish", "latam"] : ["english"]
         achievementsTask?.cancel()
         achievementsTask = Task {
@@ -438,8 +440,8 @@ final class ConsoleModel {
                 let store = LibraryStateStore(paths: paths)
                 var state = store.load()
                 // A game installed in both Steams is one favorite, whichever copy shows.
-                if let item = item(id) {
-                    state.toggleFavorite(id, aliases: LibraryItem.steamIDs(item.appID))
+                if let appID = item(id)?.appID {
+                    state.toggleFavorite(id, aliases: LibraryItem.steamIDs(appID))
                 } else {
                     state.toggleFavorite(id)
                 }
@@ -449,11 +451,12 @@ final class ConsoleModel {
                 guard let item = item(id) else { return }
                 NSWorkspace.shared.activateFileViewerSelecting([item.installDir])
             case .uninstall(let id):
-                guard let item = item(id) else { return }
-                if item.store == .mac {
-                    MacSteam.uninstall(appID: item.appID)
+                // A Mac app has no uninstall: Unbound doesn't delete apps.
+                guard case .steam(let appID, let store) = item(id)?.origin else { return }
+                if store == .mac {
+                    MacSteam.uninstall(appID: appID)
                 } else {
-                    try await steamController?.uninstall(appID: item.appID)
+                    try await steamController?.uninstall(appID: appID)
                 }
             case .openSteam:
                 try await steamController?.open()
@@ -490,8 +493,8 @@ final class ConsoleModel {
     /// Shows "Opening…" before the first `await`, so a second press already lands on the panel,
     /// then asks Steam to start the game and watches for it.
     private func play(_ id: String, checkSteam: Bool) async throws {
-        guard let item = item(id) else { return }
-        if item.store == .mac { return playOnMac(item) }
+        guard let item = item(id), case .steam(let appID, let store) = item.origin else { return }
+        if store == .mac { return playOnMac(item, appID: appID) }
         guard let steam, let controller = steamController else { return }
         if checkSteam, PlayWatch.steamEnvironment(prefix: steam.prefix) == .foreign {
             navigator.present(.foreignSteam(itemID: id))
@@ -503,27 +506,27 @@ final class ConsoleModel {
         navigator.present(.opening(itemID: id))
         let dirName = item.installDir.lastPathComponent, prefix = steam.prefix
         watchPlay { await PlayWatch.isRunning(installDirName: dirName, prefix: prefix) }
-        try await controller.play(appID: item.appID)
+        try await controller.play(appID: appID)
     }
 
     /// Mac Steam starts the game (opening itself first if needed); its own process says when it runs.
-    private func playOnMac(_ item: LibraryItem) {
+    private func playOnMac(_ item: LibraryItem, appID: Int) {
         guard macSteam != nil, tracker.start(itemID: item.id, at: .now) else { return }
         navigator.present(.opening(itemID: item.id))
         let dir = item.installDir
         watchPlay { await PlayWatch.isRunningNatively(installDir: dir) }
-        MacSteam.play(appID: item.appID)
+        MacSteam.play(appID: appID)
     }
 
     /// Shows the game's other copy: the choice is saved, and the open page follows the game.
     private func switchCopy(_ id: String) throws {
-        guard let item = item(id) else { return }
+        guard case .steam(let appID, let shown) = item(id)?.origin else { return }
         let store = LibraryStateStore(paths: paths)
         var state = store.load()
-        state.togglePreferWindows(item.appID)
+        state.togglePreferWindows(appID)
         try store.save(state)
-        let other: SteamStore = item.store == .mac ? .windows : .mac
-        navigator.follow(itemID: id, to: LibraryItem.steamID(item.appID, store: other))
+        let other: SteamStore = shown == .mac ? .windows : .mac
+        navigator.follow(itemID: id, to: LibraryItem.steamID(appID, store: other))
         reloadLibrary()
     }
 

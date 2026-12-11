@@ -225,4 +225,99 @@ import Testing
         state.togglePreferWindows(367520)
         #expect(state.preferWindows.isEmpty)
     }
+
+    // MARK: - Mac apps and hidden games
+
+    static let league = MacApp(bundleID: "com.riotgames.leagueoflegends", name: "League of Legends",
+                               url: URL(filePath: "/Applications/League of Legends.app"))
+    static let leagueID = "mac-app:com.riotgames.leagueoflegends"
+
+    @Test func macAppsNeedNoSteam() throws {
+        let item = try #require(Library.compose(macApps: [Self.league], sizes: [Self.leagueID: 41], state: LibraryState()).first)
+        #expect(item.id == Self.leagueID)
+        #expect(item.origin == .macApp(bundleID: "com.riotgames.leagueoflegends"))
+        #expect(item.appID == nil)
+        #expect(item.store == nil)
+        #expect(item.isMac)
+        #expect(item.artKey == "com.riotgames.leagueoflegends")
+        #expect(item.installDir.path == "/Applications/League of Legends.app")
+        #expect(item.sizeOnDisk == 41)
+        #expect(item.playtimeMinutes == nil)
+        #expect(item.lastPlayed == nil)
+        #expect(!item.hasAntiCheat)
+        #expect(Library.compose(macApps: [Self.league], sizes: [:], state: LibraryState()).first?.sizeOnDisk == 0)
+    }
+
+    @Test func steamGamesKeepTheirNumber() {
+        let mac = LibraryItem(id: "steam-mac:7", appID: 7, name: "G", installDir: URL(filePath: "/x"), sizeOnDisk: 0,
+                              lastPlayed: nil, playtimeMinutes: nil, isFavorite: false, hasAntiCheat: false, store: .mac)
+        #expect(mac.appID == 7)
+        #expect(mac.store == .mac)
+        #expect(mac.isMac)
+        #expect(mac.artKey == "7")
+        #expect(!item("w", "W", lastPlayed: nil).isMac)
+    }
+
+    @Test func macAppSessionsCount() {
+        var state = LibraryState()
+        state.toggleFavorite(Self.leagueID)
+        state.record(PlaySession(itemID: Self.leagueID, start: t0, end: t0 + 1800))
+        state.record(PlaySession(itemID: Self.leagueID, start: t0 + 5000, end: t0 + 5600))
+        state.record(PlaySession(itemID: "steam-win:1", start: t0 + 9000, end: t0 + 9600))
+        let item = Library.compose(macApps: [Self.league], sizes: [:], state: state)[0]
+        #expect(item.playtimeMinutes == 40)
+        #expect(item.lastPlayed == t0 + 5000)
+        #expect(item.isFavorite)
+    }
+
+    /// Steam keeps the total of its games; for these Unbound is the only one that does.
+    @Test func macAppPlaytimeOutlivesTheSessionCap() throws {
+        var state = LibraryState()
+        state.record(PlaySession(itemID: Self.leagueID, start: t0, end: t0 + 3600))
+        for n in 1...205 {
+            state.record(PlaySession(itemID: "steam-win:1", start: t0 + Double(n) * 5000, end: t0 + Double(n) * 5000 + 60))
+        }
+        #expect(!state.sessions.contains { $0.itemID == Self.leagueID })
+        state = try JSONDecoder().decode(LibraryState.self, from: JSONEncoder().encode(state))
+        let item = Library.compose(macApps: [Self.league], sizes: [:], state: state)[0]
+        #expect(item.playtimeMinutes == 60)
+        #expect(item.lastPlayed == t0)
+        #expect(state.pastPlay.count == 1)
+    }
+
+    @Test func hiddenGamesLeaveHome() {
+        var state = LibraryState()
+        state.toggleHidden(Self.leagueID)
+        var hidden = Library.compose(macApps: [Self.league], sizes: [:], state: state)[0]
+        #expect(hidden.isHidden)
+        hidden.lastPlayed = t0
+        let shown = item("a", "A", lastPlayed: nil)
+        #expect(Library.homeRail([hidden, shown]).map(\.id) == ["a"])
+        #expect(Library.homeTabs([hidden, shown], genres: [:]).map(\.games) == [["a"]])
+    }
+
+    @Test func hiddenGamesGoLastInTheGrid() {
+        var hidden = item("h", "Aaa", lastPlayed: nil, favorite: true)
+        hidden.isHidden = true
+        let items = [hidden, item("z", "Zeta", lastPlayed: nil), item("b", "Beta", lastPlayed: nil)]
+        #expect(Library.grid(items).map(\.id) == ["b", "z", "h"])
+    }
+
+    @Test func toggleHiddenTwiceShowsIt() {
+        var state = LibraryState()
+        state.toggleHidden("x")
+        #expect(state.hidden == ["x"])
+        state.toggleHidden("x")
+        #expect(state.hidden.isEmpty)
+    }
+
+    @Test func readsStateWithoutHidden() throws {
+        let paths = AppPaths.temp()
+        try FileManager.default.createDirectory(at: paths.libraryState.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"favorites":["steam-win:1"],"preferWindows":[7],"sessions":[]}"#.utf8).write(to: paths.libraryState)
+        let state = LibraryStateStore(paths: paths).load()
+        #expect(state.favorites == ["steam-win:1"])
+        #expect(state.preferWindows == [7])
+        #expect(state.hidden.isEmpty)
+    }
 }

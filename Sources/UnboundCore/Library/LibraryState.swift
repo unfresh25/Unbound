@@ -13,8 +13,14 @@ public struct PlaySession: Codable, Sendable, Equatable {
     }
 }
 
-/// What Unbound keeps on its own: favorites, recent sessions, and which games installed in both
-/// Steams should play their Windows copy. Everything else comes from Steam.
+/// Play that is no longer in the list of sessions.
+public struct PastPlay: Codable, Sendable, Equatable {
+    public var seconds: TimeInterval
+    public var lastStart: Date
+}
+
+/// What Unbound keeps on its own: favorites, hidden games, recent sessions, and which games
+/// installed in both Steams should play their Windows copy. Everything else comes from Steam.
 public struct LibraryState: Codable, Sendable, Equatable {
     public static let maxSessions = 200
 
@@ -22,6 +28,10 @@ public struct LibraryState: Codable, Sendable, Equatable {
     public var sessions: [PlaySession] = []
     /// App ids whose Windows copy is shown instead of the Mac one.
     public var preferWindows: Set<Int> = []
+    /// Games the owner took out of Home.
+    public var hidden: Set<String> = []
+    /// What Mac apps were played in sessions already dropped from `sessions`: nobody else keeps it.
+    public private(set) var pastPlay: [String: PastPlay] = [:]
 
     public init() {}
 
@@ -31,6 +41,8 @@ public struct LibraryState: Codable, Sendable, Equatable {
         favorites = try c.decodeIfPresent(Set<String>.self, forKey: .favorites) ?? []
         sessions = try c.decodeIfPresent([PlaySession].self, forKey: .sessions) ?? []
         preferWindows = try c.decodeIfPresent(Set<Int>.self, forKey: .preferWindows) ?? []
+        hidden = try c.decodeIfPresent(Set<String>.self, forKey: .hidden) ?? []
+        pastPlay = try c.decodeIfPresent([String: PastPlay].self, forKey: .pastPlay) ?? [:]
     }
 
     public mutating func toggleFavorite(_ id: String) {
@@ -52,11 +64,22 @@ public struct LibraryState: Codable, Sendable, Equatable {
         if preferWindows.remove(appID) == nil { preferWindows.insert(appID) }
     }
 
+    public mutating func toggleHidden(_ id: String) {
+        if hidden.remove(id) == nil { hidden.insert(id) }
+    }
+
     public mutating func record(_ s: PlaySession) {
         sessions.append(s)
         if sessions.count > Self.maxSessions {
             sessions.sort { $0.start < $1.start }
-            sessions.removeFirst(sessions.count - Self.maxSessions)
+            let dropped = sessions.prefix(sessions.count - Self.maxSessions)
+            for old in dropped where LibraryItem.isMacApp(old.itemID) {
+                var past = pastPlay[old.itemID] ?? PastPlay(seconds: 0, lastStart: old.start)
+                past.seconds += old.end.timeIntervalSince(old.start)
+                past.lastStart = max(past.lastStart, old.start)
+                pastPlay[old.itemID] = past
+            }
+            sessions.removeFirst(dropped.count)
         }
     }
 }

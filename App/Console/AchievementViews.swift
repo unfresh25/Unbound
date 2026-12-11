@@ -72,7 +72,7 @@ struct AchievementIcon: View {
     private var key: String? {
         if achievement.hidden, !achievement.isUnlocked { return nil }
         let file = achievement.isUnlocked ? achievement.icon : achievement.iconGray
-        return file.isEmpty ? nil : "\(item.appID)/\(file)"
+        return file.isEmpty ? nil : "\(item.artKey)/\(file)"
     }
 
     var body: some View {
