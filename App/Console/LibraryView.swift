@@ -2,11 +2,12 @@ import SwiftUI
 import UnboundCore
 
 /// The Library screen: the stores on top (Steam, as a cover with its logo), then every installed
-/// game as a vertical cover: favourites first, then A–Z. The background is the focused game's
-/// art, darker than on Home so the grid reads well.
+/// game as a vertical cover: favourites first, then A–Z. It sits on the shared backdrop (darker
+/// than on Home); its sections rise in one after another when it opens.
 struct LibraryView: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
 
     static let tile = CGSize(width: 150, height: 225)
     static let spacing: CGFloat = 24
@@ -16,8 +17,6 @@ struct LibraryView: View {
     var body: some View {
         let nav = model.navigator
         ZStack(alignment: .topLeading) {
-            BackdropView(item: model.focusedItem, dim: 0.85)
-
             ConsoleTopBar()
 
             Text("Biblioteca")
@@ -26,6 +25,7 @@ struct LibraryView: View {
                 .padding(.top, 84)
                 .padding(.leading, Self.gutter)
                 .accessibilityAddTraits(.isHeader)
+                .entrance(shown, order: 0)
 
             GeometryReader { geo in
                 let columns = Self.columns(for: geo.size.width)
@@ -33,18 +33,22 @@ struct LibraryView: View {
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 0) {
                             sectionTitle(Text("Tiendas"))
+                                .entrance(shown, order: 1)
                             storeTile(focused: nav.libraryStoreFocused && nav.page == nil)
                                 .padding(.top, 12)
                                 .id(Self.storeID)
+                                .entrance(shown, order: 2)
 
                             if nav.library.isEmpty {
                                 Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(Color.consoleSoft)
                                     .padding(.top, 40)
+                                    .entrance(shown, order: 3)
                             } else {
                                 sectionTitle(Text("Juegos · \(nav.library.count)"))
                                     .padding(.top, 32)
+                                    .entrance(shown, order: 3)
                                 LazyVGrid(
                                     columns: Array(repeating: GridItem(.fixed(Self.tile.width), spacing: Self.spacing), count: columns),
                                     alignment: .leading,
@@ -56,6 +60,7 @@ struct LibraryView: View {
                                     }
                                 }
                                 .padding(.top, 12)
+                                .entrance(shown, order: 4)
                             }
                         }
                         .padding(.horizontal, Self.gutter)
@@ -76,6 +81,7 @@ struct LibraryView: View {
                 }
             }
         }
+        .onAppear { shown = true }
         .overlayPreferenceValue(StoreAnchorKey.self) { anchor in
             GeometryReader { geo in
                 if let dialog = nav.dialog, dialog.kind == .storeOptions, let anchor {
@@ -137,7 +143,8 @@ struct LibraryView: View {
             }
             .frame(width: Self.tile.width, height: Self.tile.height)
             .coverStyle(focused: focused)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
+            .scaleEffect(focused && !reduceMotion ? 1.05 : 1)
+            .animation(reduceMotion ? nil : .console(0.26), value: focused)
             .anchorPreference(key: StoreAnchorKey.self, value: .bounds) { $0 }
             .contentShape(Rectangle())
             .gesture(TapGesture(count: 2).onEnded {
@@ -162,7 +169,9 @@ struct LibraryView: View {
             GameCover(item: item)
                 .frame(width: Self.tile.width, height: Self.tile.height)
                 .coverStyle(focused: focused)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
+                .scaleEffect(focused && !reduceMotion ? 1.05 : 1)
+                .zIndex(focused ? 1 : 0)
+                .animation(reduceMotion ? nil : .console(0.26), value: focused)
                 .contentShape(Rectangle())
                 .gesture(TapGesture(count: 2).onEnded {
                     model.focusLibrary(index)

@@ -1,8 +1,8 @@
 import SwiftUI
 import UnboundCore
 
-/// Home, like a PS5: the focused game's art full-bleed, the time and controller at the top,
-/// the genre tabs under them and the selected tab's covers along the bottom.
+/// Home, like a PS5: over the shared backdrop (the focused game's art), the time and controller
+/// at the top, the genre tabs under them and the selected tab's covers along the bottom.
 struct HomeView: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,18 +14,6 @@ struct HomeView: View {
         let tabKey = nav.tabs[safe: nav.tabIndex].map { $0.genre?.id ?? "" }
 
         ZStack(alignment: .topLeading) {
-            BackdropView(item: model.focusedItem) {
-                // Over the art, under the gradients, the row, the tabs and the hints.
-                ZStack {
-                    if let url = model.trailerURL {
-                        IdleTrailer(url: url)
-                            .id(url)
-                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                    }
-                }
-                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.2), value: model.trailerURL)
-            }
-
             ConsoleTopBar()
 
             if !nav.homeGames.isEmpty {
@@ -51,6 +39,23 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+/// Home's idle trailer, drawn on the shared backdrop's art and under its shading.
+struct HomeTrailerLayer: View {
+    @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let url = model.trailerURL {
+                IdleTrailer(url: url)
+                    .id(url)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.2), value: model.trailerURL)
     }
 }
 

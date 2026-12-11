@@ -9,7 +9,11 @@ struct ConsoleRootView: View {
     var body: some View {
         ZStack {
             Color.consoleBackground
-            section
+            BackdropView(item: model.focusedItem, style: backdropStyle, direction: model.navigator.lastDirection) {
+                HomeTrailerLayer()
+            }
+            ZStack { section }
+                .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.4), value: model.navigator.screen)
         }
         .overlay { page }
         .overlay { DialogLayer() }
@@ -52,14 +56,33 @@ struct ConsoleRootView: View {
         .task { await model.start() }
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @ViewBuilder
     private var section: some View {
         switch model.navigator.screen {
         case .home:
             HomeView()
+                .transition(screenTransition(offset: -40, staged: false))
         case .library:
             LibraryView()
+                .transition(screenTransition(offset: 40, staged: true))
         }
+    }
+
+    /// Home lives above, the Library below: each comes in and leaves the same way. A staged
+    /// screen brings its own parts in one by one, so it only needs the way out.
+    private func screenTransition(offset: CGFloat, staged: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity.animation(.easeOut(duration: 0.18)) }
+        let move = AnyTransition.offset(y: offset).combined(with: .opacity)
+        let insertion = staged ? AnyTransition.identity : move.animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.4))
+        return .asymmetric(insertion: insertion, removal: move.animation(.easeIn(duration: 0.2)))
+    }
+
+    private var backdropStyle: BackdropStyle {
+        let nav = model.navigator
+        if let page = nav.page { return page.tab == .achievements ? .pageList : .page }
+        return nav.screen == .home ? .home : .library
     }
 
     /// Covers the tabs while open; B returns to the same game.

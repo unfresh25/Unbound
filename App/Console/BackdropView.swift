@@ -2,22 +2,39 @@ import CoreImage
 import SwiftUI
 import UnboundCore
 
-/// The focused game's art behind everything, with the gradients that keep text readable
-/// even over a flat, bright background. Crossfades when the game changes. `overArt` sits on the
-/// art and under the gradients (Home's idle trailer).
+/// How the backdrop is shaded for the screen on top of it.
+enum BackdropStyle: Equatable {
+    /// Home: dark at the top and bottom, a little on the left.
+    case home
+    /// The Library: much darker, so the grid reads well.
+    case library
+    /// A game page: dark at the bottom and on the left, where its text sits; the art leans in.
+    case page
+    /// A game page with a list down the left (Logros): darker on the left.
+    case pageList
+}
+
+/// The focused game's art behind everything, shared by Home, the Library and the game page:
+/// it never moves between screens, only its shading changes. A new game's art comes in from the
+/// side focus moved to (`direction`, from `ConsoleNavigator.lastDirection`). `overArt` sits on
+/// the art and under the shading (Home's idle trailer).
 struct BackdropView<OverArt: View>: View {
     let item: LibraryItem?
-    /// Extra darkening for screens with a lot on top (the Games grid).
-    var dim: Double = 0
+    var style: BackdropStyle = .home
+    var direction: Int = 0
     @ViewBuilder var overArt: () -> OverArt
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(item: LibraryItem?, dim: Double = 0, @ViewBuilder overArt: @escaping () -> OverArt) {
+    init(item: LibraryItem?, style: BackdropStyle = .home, direction: Int = 0,
+         @ViewBuilder overArt: @escaping () -> OverArt) {
         self.item = item
-        self.dim = dim
+        self.style = style
+        self.direction = direction
         self.overArt = overArt
     }
+
+    private var onPage: Bool { style == .page || style == .pageList }
 
     var body: some View {
         ZStack {
@@ -44,12 +61,41 @@ struct BackdropView<OverArt: View>: View {
                         }
                     }
                     .id(item?.id)
-                    .transition(.opacity)
+                    .transition(artTransition)
                 }
+                .scaleEffect(onPage && !reduceMotion ? 1.05 : 1)
+                .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.9), value: onPage)
                 .clipped()
 
             overArt()
 
+            Group {
+                homeShade.opacity(style == .home ? 1 : 0)
+                Color.consoleBackground.opacity(style == .library ? 0.85 : 0)
+                pageShade.opacity(style == .page ? 1 : 0)
+                pageListShade.opacity(style == .pageList ? 1 : 0)
+            }
+            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: reduceMotion ? 0.18 : 0.4), value: style)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// In from the side focus moved to, settling from 1.04; out with a quicker fade.
+    /// Removal can't know the new direction (it keeps the old view's), so it only fades.
+    private var artTransition: AnyTransition {
+        if reduceMotion {
+            return .opacity.animation(.easeOut(duration: 0.15))
+        }
+        let insertion = AnyTransition.offset(x: 48 * CGFloat(direction))
+            .combined(with: .scale(scale: 1.04))
+            .combined(with: .opacity)
+            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.52))
+        return .asymmetric(insertion: insertion, removal: .opacity.animation(.easeOut(duration: 0.42)))
+    }
+
+    private var homeShade: some View {
+        ZStack {
             LinearGradient(
                 stops: [
                     .init(color: .consoleBackground.opacity(0.70), location: 0),
@@ -67,19 +113,55 @@ struct BackdropView<OverArt: View>: View {
                 ],
                 startPoint: .leading, endPoint: .trailing
             )
-            if dim > 0 {
-                Color.consoleBackground.opacity(dim)
-            }
         }
-        .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.25), value: item?.id)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    }
+
+    /// Dark at the bottom (the name, stats and Jugar) and on the left, after the PS5 page.
+    private var pageShade: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: .consoleBackground.opacity(0.92), location: 0),
+                    .init(color: .consoleBackground.opacity(0.55), location: 0.32),
+                    .init(color: .consoleBackground.opacity(0), location: 0.62),
+                ],
+                startPoint: .bottom, endPoint: .top
+            )
+            LinearGradient(
+                stops: [
+                    .init(color: .consoleBackground.opacity(0.7), location: 0),
+                    .init(color: .consoleBackground.opacity(0), location: 0.58),
+                ],
+                startPoint: .leading, endPoint: .trailing
+            )
+        }
+    }
+
+    /// Logros: a list runs down the left half, so the left is much darker.
+    private var pageListShade: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: .consoleBackground.opacity(0.9), location: 0),
+                    .init(color: .consoleBackground.opacity(0), location: 0.5),
+                ],
+                startPoint: .bottom, endPoint: .top
+            )
+            LinearGradient(
+                stops: [
+                    .init(color: .consoleBackground.opacity(0.94), location: 0),
+                    .init(color: .consoleBackground.opacity(0.8), location: 0.5),
+                    .init(color: .consoleBackground.opacity(0.15), location: 0.8),
+                ],
+                startPoint: .leading, endPoint: .trailing
+            )
+        }
     }
 }
 
 extension BackdropView where OverArt == EmptyView {
-    init(item: LibraryItem?, dim: Double = 0) {
-        self.init(item: item, dim: dim) { EmptyView() }
+    init(item: LibraryItem?, style: BackdropStyle = .home, direction: Int = 0) {
+        self.init(item: item, style: style, direction: direction) { EmptyView() }
     }
 }
 
