@@ -121,7 +121,7 @@ struct GamePageView: View {
                     .resizable()
                     .frame(width: 14, height: 14)
                     .accessibilityHidden(true)
-                Text(verbatim: "Steam")
+                if item.store == .mac { Text("Steam · Mac") } else { Text(verbatim: "Steam") }
             }
             .textCase(.uppercase)
             .font(.system(size: 11.5, weight: .bold))

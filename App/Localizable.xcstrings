@@ -442,6 +442,26 @@
         }
       }
     },
+    "Jugar la versión de Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play the Mac version"
+          }
+        }
+      }
+    },
+    "Jugar la versión de Windows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play the Windows version"
+          }
+        }
+      }
+    },
     "La descarga llegó dañada. Inténtalo otra vez." : {
       "localizations" : {
         "en" : {
@@ -478,6 +498,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Achievements · %lld of %lld"
+          }
+        }
+      }
+    },
+    "Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
           }
         }
       }
@@ -732,6 +762,16 @@
         }
       }
     },
+    "Steam (Mac)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam (Mac)"
+          }
+        }
+      }
+    },
     "Steam está descargando" : {
       "localizations" : {
         "en" : {
@@ -778,6 +818,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Steam is already open"
+          }
+        }
+      }
+    },
+    "Steam · Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam · Mac"
           }
         }
       }

@@ -92,3 +92,10 @@ Biblioteca rediseñada al estilo PS5:
 - **Página y movimiento:** página del juego al estilo PS5 sobre un único fondo compartido; al abrir un juego la interfaz se va al borde más cercano; movimiento direccional en la fila, las pestañas, la Biblioteca, el menú y las pistas. `swift test` pasa con 211 pruebas.
 
 Comprobaciones del dueño: superadas (2026-12-10).
+
+## Fase 4a: Steam de Mac
+
+- **Qué hay:** los juegos nativos del Steam de Mac (como *Hollow Knight*) salen junto a los de Windows, con la marca "Mac", su tiempo jugado y sus logros; se abren con `steam://rungameid/` y Unbound vuelve al cerrarlos. En la Biblioteca hay una tarjeta "Steam (Mac)" con sus opciones. Si un juego está en los dos Steam, gana el de Mac y en Gestionar se puede jugar la versión de Windows.
+- **Pruebas:** `swift test` pasa con 234 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
+
+Comprobaciones del dueño: pendientes.

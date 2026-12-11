@@ -35,7 +35,7 @@ struct LibraryView: View {
                             sectionTitle(Text("Tiendas"))
                                 .entrance(shown, order: 1)
                                 .leavesForLaunch()
-                            storeTile(focused: nav.libraryStoreFocused && nav.page == nil)
+                            storeRow(nav)
                                 .padding(.top, 12)
                                 .id(Self.storeID)
                                 .entrance(shown, order: 2)
@@ -129,8 +129,21 @@ struct LibraryView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// Steam as a cover: its brand gradient with the logo where a game's art goes.
-    private func storeTile(focused: Bool) -> some View {
+    /// Steam, and Steam (Mac) to its right when it is installed.
+    private func storeRow(_ nav: ConsoleNavigator) -> some View {
+        // The small menu opens under the cover it belongs to.
+        let menuStore: SteamStore? = if case .storeOptions(let s) = nav.dialog?.kind { s } else { nil }
+        return HStack(alignment: .top, spacing: Self.spacing) {
+            storeTile(.windows, focused: nav.libraryStore == .windows && nav.page == nil,
+                      anchorsMenu: menuStore != .mac)
+            if nav.macSteamInstalled {
+                storeTile(.mac, focused: nav.libraryStore == .mac && nav.page == nil, anchorsMenu: menuStore == .mac)
+            }
+        }
+    }
+
+    /// A Steam as a cover: its brand gradient with the logo where a game's art goes.
+    private func storeTile(_ store: SteamStore, focused: Bool, anchorsMenu: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
                 LinearGradient(
@@ -151,22 +164,26 @@ struct LibraryView: View {
             .coverStyle(focused: focused)
             .scaleEffect(focused && !reduceMotion ? 1.05 : 1)
             .animation(reduceMotion ? nil : .console(0.26), value: focused)
-            .anchorPreference(key: StoreAnchorKey.self, value: .bounds) { $0 }
+            .anchorPreference(key: StoreAnchorKey.self, value: .bounds) { anchorsMenu ? $0 : nil }
             .contentShape(Rectangle())
             .gesture(TapGesture(count: 2).onEnded {
-                model.focusStore()
+                model.focusStore(store)
                 model.handle(.confirm)
             })
-            .simultaneousGesture(TapGesture().onEnded { model.focusStore() })
+            .simultaneousGesture(TapGesture().onEnded { model.focusStore(store) })
 
-            Text(verbatim: "Steam")
+            storeName(store)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.consoleSoft)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "Steam"))
+        .accessibilityLabel(storeName(store))
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(focused ? .isSelected : [])
+    }
+
+    private func storeName(_ store: SteamStore) -> Text {
+        store == .mac ? Text("Steam (Mac)") : Text(verbatim: "Steam")
     }
 
     @ViewBuilder
@@ -191,7 +208,7 @@ struct LibraryView: View {
     }
 }
 
-/// Where the Steam cover sits, so its small menu can open right under it.
+/// Where the store cover with the open menu sits, so the menu opens right under it.
 private struct StoreAnchorKey: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {

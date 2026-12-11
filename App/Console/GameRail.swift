@@ -215,7 +215,9 @@ struct GameCover: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if item.hasAntiCheat {
+            if item.store == .mac {
+                MacMark()
+            } else if item.hasAntiCheat {
                 Text("Antitrampas")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(Color(red: 42 / 255, green: 29 / 255, blue: 0))
@@ -226,6 +228,22 @@ struct GameCover: View {
             }
         }
         .accessibilityLabel(item.name)
+    }
+}
+
+/// The small "Mac" mark on the cover of a game from Mac Steam.
+private struct MacMark: View {
+    var body: some View {
+        Text("Mac")
+            .textCase(.uppercase)
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.6)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(.black.opacity(0.55), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+            .padding(7)
     }
 }
 
