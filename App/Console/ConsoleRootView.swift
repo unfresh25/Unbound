@@ -15,6 +15,10 @@ struct ConsoleRootView: View {
             }
             ZStack { section }
                 .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.4), value: model.navigator.screen)
+            // One bar for every screen, so it stays still while Home and the Library swap.
+            ConsoleTopBar()
+                .frame(maxHeight: .infinity, alignment: .top)
+                .allowsHitTesting(false)
         }
         .overlay { page }
         .overlay { DialogLayer() }

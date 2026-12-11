@@ -33,8 +33,8 @@ struct ControlCenterView: View {
                         .entrance(shown, order: i + 1, rise: 14, gap: 0.04)
                 }
             }
-            // One white square, sliding from button to button.
-            .animation(reduceMotion ? .easeOut(duration: 0.12) : .console(0.28), value: dialog.focused)
+            // One white square, sliding from button to button (jumping, with Reduce Motion).
+            .animation(reduceMotion ? nil : .console(0.28), value: dialog.focused)
         }
         .padding(.horizontal, 56)
         .padding(.top, 72)

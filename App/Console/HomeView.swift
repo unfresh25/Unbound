@@ -1,8 +1,8 @@
 import SwiftUI
 import UnboundCore
 
-/// Home, like a PS5: over the shared backdrop (the focused game's art), the time and controller
-/// at the top, the genre tabs under them and the selected tab's covers along the bottom.
+/// Home, like a PS5: over the shared backdrop (the focused game's art) and under the root's top
+/// bar, the genre tabs near the top and the selected tab's covers along the bottom.
 struct HomeView: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,8 +14,6 @@ struct HomeView: View {
         let tabKey = nav.tabs[safe: nav.tabIndex].map { $0.genre?.id ?? "" }
 
         ZStack(alignment: .topLeading) {
-            ConsoleTopBar()
-
             Group {
                 if !nav.homeGames.isEmpty {
                     HomeGenreTabs()

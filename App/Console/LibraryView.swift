@@ -17,8 +17,6 @@ struct LibraryView: View {
     var body: some View {
         let nav = model.navigator
         ZStack(alignment: .topLeading) {
-            ConsoleTopBar()
-
             Text("Biblioteca")
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Color.consoleInk)

@@ -23,7 +23,8 @@ struct HintBar: View {
             }
         }
         .frame(height: 52)
-        .animation(.console(0.2), value: hints.map(\.id))
+        // With Reduce Motion the hints that stay jump to their place; new ones only fade in.
+        .animation(reduceMotion ? nil : .console(0.2), value: hints.map(\.id))
     }
 
     /// A new hint rises 6 points as it appears; one that goes just fades, quicker.

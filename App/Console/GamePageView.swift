@@ -35,7 +35,7 @@ struct GamePageView: View {
                     .padding(.leading, Self.margin)
                     .padding(.top, Self.edge)
                     .padding(.bottom, wide ? Self.edge : Self.edge + 150)
-                    .animation(reduceMotion ? .easeOut(duration: 0.18) : .console(0.46), value: listUp)
+                    .animation(reduceMotion ? nil : .console(0.46), value: listUp)  // Reduce Motion: it just moves, no slide
                     .leavesForLaunch()
 
                 callToAction

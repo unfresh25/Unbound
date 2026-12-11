@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The strip along the top of Home: the time on the left, the controller icon on the right
+/// The strip along the top of every screen: the time on the left, the controller icon on the right
 /// while one is connected.
 struct ConsoleTopBar: View {
     @Environment(ConsoleModel.self) private var model
