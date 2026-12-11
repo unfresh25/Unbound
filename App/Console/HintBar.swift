@@ -35,8 +35,11 @@ struct HintBar: View {
 
     private func hints(for nav: ConsoleNavigator) -> [Hint] {
         if let dialog = nav.dialog {
-            if case .opening = dialog.kind { return [Hint(action: .back, label: "Atrás")] }
-            return [Hint(action: .back, label: "Cerrar"), Hint(action: .confirm, label: "Elegir")]
+            switch dialog.kind {
+            case .opening: return []  // only the game's art while it opens
+            case .menu: return [Hint(action: .back, label: "Volver"), Hint(action: .confirm, label: "Elegir")]
+            default: return [Hint(action: .back, label: "Cerrar"), Hint(action: .confirm, label: "Elegir")]
+            }
         }
         if let page = nav.page {
             let back = Hint(action: .back, label: "Volver")

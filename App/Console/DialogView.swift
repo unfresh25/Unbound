@@ -1,8 +1,9 @@
 import SwiftUI
 import UnboundCore
 
-/// The small centred panels: Opening…, failed to open, anti-cheat, foreign Steam,
-/// Steam downloading and the Unbound menu. Options stack vertically with the same focus ring.
+/// The small centred panels: failed to open, anti-cheat, foreign Steam and Steam downloading.
+/// Options stack vertically with the same focus ring. The menu, the opening screen and Steam's
+/// small menu are drawn elsewhere (`ControlCenterView`, `LaunchView`, the Library).
 struct DialogView: View {
     let dialog: Dialog
 
@@ -11,17 +12,10 @@ struct DialogView: View {
     var body: some View {
         let copy = copy(for: dialog.kind)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                if case .opening = dialog.kind {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(Color.consoleInk)
-                }
-                Text(copy.title)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color.consoleInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(copy.title)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.consoleInk)
+                .fixedSize(horizontal: false, vertical: true)
             if let message = copy.message {
                 Text(message)
                     .font(.system(size: 13, weight: .medium))
@@ -94,10 +88,6 @@ struct DialogView: View {
 
     private func copy(for kind: DialogKind) -> Copy {
         switch kind {
-        case .menu:
-            Copy(title: "Unbound", message: nil)
-        case .opening(let id):
-            Copy(title: String(localized: "Abriendo \(name(id))…"), message: nil)
         case .openFailed(let id):
             Copy(title: String(localized: "No se abrió \(name(id))"),
                  message: String(localized: "Puede que Steam esté actualizándose o necesite que inicies sesión."))
@@ -110,19 +100,13 @@ struct DialogView: View {
         case .closeSteamWhileDownloading:
             Copy(title: String(localized: "Steam está descargando"),
                  message: String(localized: "Si lo cierras ahora, la descarga se pausará."))
-        case .storeOptions:
-            Copy(title: "Steam", message: nil)
+        case .menu, .opening, .storeOptions:
+            Copy(title: "Unbound", message: nil)  // drawn elsewhere
         }
     }
 
     private func icon(for option: DialogOption) -> ImageResource? {
-        switch option {
-        case .library: .iconLibrary
-        case .openSteam: .iconPlay
-        case .closeSteam: .iconClose
-        case .quit: .iconQuit
-        default: nil
-        }
+        option == .openSteam ? .iconPlay : nil
     }
 
     private func label(for option: DialogOption) -> LocalizedStringKey {
@@ -142,7 +126,8 @@ struct DialogView: View {
     }
 }
 
-/// Dims the screen behind a dialog and brings it in with a short scale and fade.
+/// What an open dialog looks like: the opening screen (only the game's art), the control-center
+/// menu over the dimmed art, or a small centred panel. Steam's small menu is drawn by the Library.
 struct DialogLayer: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -150,14 +135,31 @@ struct DialogLayer: View {
     var body: some View {
         ZStack {
             if let dialog = model.navigator.dialog {
-                Color.black.opacity(0.55)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-                    .onTapGesture { model.handle(.back) }
-                DialogView(dialog: dialog)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                switch dialog.kind {
+                case .opening(let id):
+                    LaunchView(item: model.item(id))
+                        .transition(.opacity.animation(.easeOut(duration: 0.3)))
+                case .menu:
+                    scrim
+                    ControlCenterView(dialog: dialog)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                case .storeOptions:
+                    EmptyView()
+                default:
+                    scrim
+                    DialogView(dialog: dialog)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+                }
             }
         }
-        .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: model.navigator.dialog?.kind)
+        .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.24), value: model.navigator.dialog?.kind)
+    }
+
+    private var scrim: some View {
+        Color.black.opacity(0.55)
+            .ignoresSafeArea()
+            .transition(.opacity)
+            .onTapGesture { model.handle(.back) }
     }
 }

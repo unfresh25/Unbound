@@ -24,6 +24,7 @@ const ICONS = {
   "icon-quit": "Logout01Icon",
   "icon-lock": "SquareLock02Icon",
   "icon-library": "Grid2x2Icon",
+  "icon-home": "Home01Icon",
 };
 
 const [packageDir, catalog] = process.argv.slice(2);
