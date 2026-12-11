@@ -21,10 +21,25 @@ public enum GameDetector {
     /// A native Mac game: a process outside Wine whose executable lives in the game's folder.
     /// Mac Steam itself lives elsewhere, so it never counts.
     public static func isRunningNatively(installDir: URL, in processes: [ProcessSnapshot]) -> Bool {
-        let folder = normalized(installDir) + "/"
-        return processes.contains { p in
-            guard p.environment["WINEPREFIX"] == nil, let executable = p.arguments.first else { return false }
-            return normalized(URL(filePath: executable)).hasPrefix(folder)
+        !nativeExecutables(in: installDir, processes).isEmpty
+    }
+
+    /// A Mac app and whatever it starts from inside itself (a launcher, the match). Crash
+    /// reporters don't count: some stay open long after the game is gone.
+    public static func isAppRunning(_ app: URL, in processes: [ProcessSnapshot]) -> Bool {
+        nativeExecutables(in: app, processes).contains { path in
+            let name = (path as NSString).lastPathComponent
+            return !["crashhandler", "crashpad", "crashreport"].contains { name.contains($0) }
+        }
+    }
+
+    /// Lowercased executable paths under `folder`, outside Wine.
+    private static func nativeExecutables(in folder: URL, _ processes: [ProcessSnapshot]) -> [String] {
+        let folder = normalized(folder) + "/"
+        return processes.compactMap { p in
+            guard p.environment["WINEPREFIX"] == nil, let executable = p.arguments.first else { return nil }
+            let path = normalized(URL(filePath: executable))
+            return path.hasPrefix(folder) ? path : nil
         }
     }
 

@@ -17,10 +17,16 @@ public enum PlayEvent: Sendable, Equatable {
 /// The caller feeds it observations ("is the game running right now?") and reacts to the events.
 public struct PlayTracker: Sendable, Equatable {
     public static let openTimeout: TimeInterval = 60
+    /// Some launchers close and open again as they start (LoL takes about 30 s). A gap that
+    /// begins within `relaunchWindow` of the start is only the end after `relaunchGap` unseen.
+    public static let relaunchWindow: TimeInterval = 120
+    public static let relaunchGap: TimeInterval = 60
 
     public private(set) var phase: PlayPhase = .idle
     /// Whether the "Opening…" panel should show. Hiding it doesn't stop the watch: Steam can't cancel a launch.
     public private(set) var panelVisible = false
+    private var mayRestart = false
+    private var lastSeen: Date?
 
     public init() {}
 
@@ -34,9 +40,12 @@ public struct PlayTracker: Sendable, Equatable {
 
     /// Starts watching a launch. Ignored (returns false) while another is still watched:
     /// Steam runs one game at a time, and a second watch would race the first.
+    /// `mayRestart`: the game's launcher may restart itself while it opens.
     @discardableResult
-    public mutating func start(itemID: String, at time: Date) -> Bool {
+    public mutating func start(itemID: String, at time: Date, mayRestart: Bool = false) -> Bool {
         guard !isWatching else { return false }
+        self.mayRestart = mayRestart
+        lastSeen = nil
         phase = .opening(itemID: itemID, since: time)
         panelVisible = true
         return true
@@ -53,6 +62,7 @@ public struct PlayTracker: Sendable, Equatable {
         case .opening(let id, let since):
             if gameRunning {
                 phase = .playing(itemID: id, since: time)
+                lastSeen = time
                 panelVisible = false
                 return .started(itemID: id)
             }
@@ -64,9 +74,18 @@ public struct PlayTracker: Sendable, Equatable {
             phase = .idle  // the player already dismissed the panel; don't bring back an error they closed
             return nil
         case .playing(let id, let since):
-            guard !gameRunning else { return nil }
+            if gameRunning {
+                lastSeen = time
+                return nil
+            }
+            guard mayRestart, let lastSeen else {
+                phase = .idle
+                return .ended(PlaySession(itemID: id, start: since, end: time))
+            }
+            if lastSeen.timeIntervalSince(since) < Self.relaunchWindow,
+               time.timeIntervalSince(lastSeen) < Self.relaunchGap { return nil }
             phase = .idle
-            return .ended(PlaySession(itemID: id, start: since, end: time))
+            return .ended(PlaySession(itemID: id, start: since, end: lastSeen))
         }
     }
 }

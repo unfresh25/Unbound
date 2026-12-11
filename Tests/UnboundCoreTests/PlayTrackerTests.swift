@@ -77,4 +77,46 @@ extension PlayTrackerTests {
         let afterwards = t.start(itemID: "b", at: t0.addingTimeInterval(5))
         #expect(afterwards)
     }
+
+    // MARK: - Games whose launcher restarts itself
+
+    private func opened(mayRestart: Bool) -> PlayTracker {
+        var tracker = PlayTracker()
+        tracker.start(itemID: "mac-app:lol", at: t, mayRestart: mayRestart)
+        _ = tracker.observe(gameRunning: true, at: t)
+        return tracker
+    }
+
+    /// LoL's client closed and came back 30 s later while it opened.
+    @Test func aRestartWhileOpeningIsNotTheEnd() {
+        var tracker = opened(mayRestart: true)
+        for s in stride(from: 5.0, through: 30, by: 5) {
+            #expect(tracker.observe(gameRunning: false, at: t + s) == nil)
+        }
+        #expect(tracker.observe(gameRunning: true, at: t + 35) == nil)
+        #expect(tracker.phase == .playing(itemID: "mac-app:lol", since: t))
+    }
+
+    @Test func closingSoonAfterOpeningEndsAfterTheGap() {
+        var tracker = opened(mayRestart: true)
+        _ = tracker.observe(gameRunning: true, at: t + 20)
+        #expect(tracker.observe(gameRunning: false, at: t + 25) == nil)
+        #expect(tracker.observe(gameRunning: false, at: t + 79) == nil)
+        #expect(tracker.observe(gameRunning: false, at: t + 80)
+            == .ended(PlaySession(itemID: "mac-app:lol", start: t, end: t + 20)))
+        #expect(tracker.phase == .idle)
+    }
+
+    @Test func laterOnTheFirstMissEnds() {
+        var tracker = opened(mayRestart: true)
+        _ = tracker.observe(gameRunning: true, at: t + 120)
+        #expect(tracker.observe(gameRunning: false, at: t + 125)
+            == .ended(PlaySession(itemID: "mac-app:lol", start: t, end: t + 120)))
+    }
+
+    @Test func steamGamesStillEndAtOnce() {
+        var tracker = opened(mayRestart: false)
+        #expect(tracker.observe(gameRunning: false, at: t + 5)
+            == .ended(PlaySession(itemID: "mac-app:lol", start: t, end: t + 5)))
+    }
 }

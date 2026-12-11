@@ -140,4 +140,40 @@ struct RealProcessListerTests {
         let linked = ProcessSnapshot(pid: 2, arguments: [viaLink.path + "/hk.app/Contents/MacOS/hk"], environment: [:])
         #expect(GameDetector.isRunningNatively(installDir: game, in: [linked]))
     }
+
+    // MARK: - Mac apps
+
+    static let league = URL(filePath: "/Applications/League of Legends.app")
+
+    func native(_ arguments: String...) -> ProcessSnapshot {
+        ProcessSnapshot(pid: 1, arguments: arguments, environment: [:])
+    }
+
+    @Test func anAppRunsWhileAnyOfItsProcessesDoes() {
+        let client = "/Applications/League of Legends.app/Contents/LoL/LeagueClient.app/Contents/MacOS/LeagueClient"
+        let match = "/Applications/League of Legends.app/Contents/LoL/Game/LeagueofLegends.app/Contents/MacOS/LeagueofLegends"
+        #expect(GameDetector.isAppRunning(Self.league, in: [native(client)]))
+        #expect(GameDetector.isAppRunning(Self.league, in: [native(match)]))
+        #expect(!GameDetector.isAppRunning(Self.league, in: []))
+    }
+
+    /// LoL leaves its crash reporter running for hours after its client is gone.
+    @Test func crashHandlersDoNotKeepAnAppRunning() {
+        let base = "/Applications/League of Legends.app/Contents/LoL/LeagueClient.app/Contents"
+        #expect(!GameDetector.isAppRunning(Self.league, in: [
+            native(base + "/MacOS/LeagueCrashHandler"),
+            native(base + "/Frameworks/Chromium.framework/Helpers/chrome_crashpad_handler"),
+            native(base + "/MacOS/CrashReporter"),
+        ]))
+        let bandicoot = URL(filePath: "/Applications/Crash Bandicoot.app")
+        #expect(GameDetector.isAppRunning(bandicoot, in: [native("/Applications/Crash Bandicoot.app/Contents/MacOS/Crash Bandicoot")]))
+    }
+
+    @Test func processesOutsideTheAppDoNotCount() {
+        #expect(!GameDetector.isAppRunning(Self.league, in: [
+            native("/Users/Shared/Riot Games/Riot Client.app/Contents/MacOS/RiotClientServices",
+                   "--upgrade-install-path=/Applications/League of Legends.app"),
+            native("/Applications/League of Legends.app.old/Contents/MacOS/x"),
+        ]))
+    }
 }
