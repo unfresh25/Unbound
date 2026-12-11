@@ -103,4 +103,28 @@ struct RealProcessListerTests {
         #expect(me.environment["PATH"] == ProcessInfo.processInfo.environment["PATH"])
         #expect(!me.arguments.isEmpty)
     }
+
+    // MARK: - Native Mac games
+
+    static let hollowKnight = URL(filePath: "/Users/x/Library/Application Support/Steam/steamapps/common/Hollow Knight")
+
+    @Test func detectsNativeGameInsideItsFolder() {
+        let dir = Self.hollowKnight
+        let game = ProcessSnapshot(pid: 1, arguments: [dir.path + "/hollow_knight.app/Contents/MacOS/Hollow Knight"], environment: [:])
+        #expect(GameDetector.isRunningNatively(installDir: dir, in: [game]))
+        #expect(!GameDetector.isRunningNatively(installDir: dir, in: []))
+    }
+
+    @Test func nativeDetectionIgnoresWineAndSimilarNames() {
+        let dir = Self.hollowKnight
+        let wine = ProcessSnapshot(pid: 2, arguments: [dir.path + "/game.exe"], environment: ["WINEPREFIX": "/b"])
+        let sibling = ProcessSnapshot(pid: 3, arguments: [dir.path + " Silksong/Silksong.app/Contents/MacOS/Silksong"], environment: [:])
+        let steam = ProcessSnapshot(pid: 4, arguments: ["/Users/x/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS/steam_osx"], environment: [:])
+        #expect(!GameDetector.isRunningNatively(installDir: dir, in: [wine, sibling, steam]))
+    }
+
+    @Test func nativeDetectionIsCaseInsensitive() {
+        let game = ProcessSnapshot(pid: 1, arguments: ["/users/x/library/application support/steam/steamapps/common/hollow knight/hk.app/Contents/MacOS/hk"], environment: [:])
+        #expect(GameDetector.isRunningNatively(installDir: Self.hollowKnight, in: [game]))
+    }
 }

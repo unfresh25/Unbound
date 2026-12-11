@@ -18,6 +18,16 @@ public enum GameDetector {
         }
     }
 
+    /// A native Mac game: a process outside Wine whose executable lives in the game's folder.
+    /// Mac Steam itself lives elsewhere, so it never counts.
+    public static func isRunningNatively(installDir: URL, in processes: [ProcessSnapshot]) -> Bool {
+        let folder = normalized(installDir) + "/"
+        return processes.contains { p in
+            guard p.environment["WINEPREFIX"] == nil, let executable = p.arguments.first else { return false }
+            return normalized(URL(filePath: executable)).hasPrefix(folder)
+        }
+    }
+
     public static func steamEnvironment(prefix: URL, in processes: [ProcessSnapshot]) -> SteamEnvironmentStatus {
         guard let steam = processes.first(where: { belongs($0, to: prefix) && isSteamClient($0) }) else { return .notRunning }
         return steam.environment["WINEMSYNC"] == "1" ? .unbound : .foreign
