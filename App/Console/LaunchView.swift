@@ -6,6 +6,7 @@ import UnboundCore
 struct LaunchView: View {
     let item: LibraryItem?
 
+    @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var breathing = false
 
@@ -51,6 +52,9 @@ struct LaunchView: View {
                 .padding(.bottom, 30)
         }
         .ignoresSafeArea()
+        // A click cancels, like B: the game keeps opening in Steam, but Unbound comes back.
+        .contentShape(Rectangle())
+        .onTapGesture { model.handle(.back) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.map { String(localized: "Abriendo \($0.name)…") } ?? "")
         .onAppear {

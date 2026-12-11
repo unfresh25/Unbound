@@ -7,6 +7,7 @@ struct ControlCenterView: View {
     let dialog: Dialog
 
     @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let button: CGFloat = 84
 
@@ -21,7 +22,6 @@ struct ControlCenterView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.consoleMute)
             }
-            .padding(.bottom, 26)
 
             Spacer(minLength: 0)
 
@@ -33,7 +33,7 @@ struct ControlCenterView: View {
         }
         .padding(.horizontal, 56)
         .padding(.top, 72)
-        .padding(.bottom, 60)  // leaves room for the hints under the buttons
+        .padding(.bottom, 88)  // room for the focused name and the hints under the buttons
         .frame(maxWidth: .infinity)
         .background {
             LinearGradient(
@@ -55,8 +55,7 @@ struct ControlCenterView: View {
             model.focusDialog(index)
             model.handle(.confirm)
         } label: {
-            VStack(spacing: 10) {
-                ZStack {
+            ZStack {
                     if focused {
                         shape.fill(Color.consoleInk)
                             .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
@@ -71,17 +70,19 @@ struct ControlCenterView: View {
                             .foregroundStyle(focused ? Color.consoleBackground : Color.consoleInk)
                     }
                 }
-                .frame(width: Self.button, height: Self.button)
-                .scaleEffect(focused ? 1.06 : 1)
-
+            .frame(width: Self.button, height: Self.button)
+            .scaleEffect(focused && !reduceMotion ? 1.06 : 1)
+            // The name hangs under the button without taking layout space, so the gaps stay even.
+            .overlay(alignment: .bottom) {
                 label(for: option)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.consoleInk)
-                    .opacity(focused ? 1 : 0)
                     .fixedSize()
+                    .offset(y: 28)
+                    .opacity(focused ? 1 : 0)
             }
             .contentShape(Rectangle())
-            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.18), value: focused)
+            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: reduceMotion ? 0.12 : 0.18), value: focused)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label(for: option))

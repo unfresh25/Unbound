@@ -141,9 +141,10 @@ struct DialogLayer: View {
                         .transition(.opacity.animation(.easeOut(duration: 0.3)))
                 case .menu:
                     scrim
+                    // A short rise: 24 pt, not the window's height.
                     ControlCenterView(dialog: dialog)
+                        .transition(reduceMotion ? .opacity : .offset(y: 24).combined(with: .opacity))
                         .frame(maxHeight: .infinity, alignment: .bottom)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 case .storeOptions:
                     EmptyView()
                 default:

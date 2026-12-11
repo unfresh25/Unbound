@@ -247,6 +247,15 @@ import Testing
         #expect(open.dialog == nil)  // Steam's menu closes when Steam goes
     }
 
+    @Test func focusAfterPlayLeavesStore() {
+        var nav = navigator()
+        openLibrary(&nav)
+        press(&nav, .right, .up)
+        #expect(nav.libraryStoreFocused)
+        nav.focus(itemID: "b")  // the game just played closes
+        #expect(!nav.libraryStoreFocused && nav.focusedItemID == "b")
+    }
+
     @Test func clickFocusesStore() {
         var nav = navigator()
         nav.focusStore()

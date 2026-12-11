@@ -82,6 +82,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case .library:
             guard let i = library.firstIndex(of: itemID) else { return }
             libraryIndex = i
+            libraryStoreFocused = false
         case .home:
             if let i = homeGames.firstIndex(of: itemID) {
                 railIndex = i
