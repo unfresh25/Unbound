@@ -88,4 +88,6 @@ Biblioteca rediseñada al estilo PS5:
 - **Página del juego** con pestañas y logros reales de Steam (conseguidos con fecha, ocultos, últimos logros).
 - **Menú** con acceso a la Biblioteca y siempre en pantalla completa.
 - **Pruebas:** `swift test` pasa con 202 pruebas en 28 suites; `xcodebuild` compila sin avisos. El catálogo de textos coincide con los `.stringsdata` (0 faltan / 0 sobran) y todo tiene inglés.
-Comprobaciones del dueño: pendientes
+- **Ajustes tras probarla:** al abrir un juego solo queda su fondo; el menú (+) es un centro de control con Inicio, Biblioteca y Salir; Steam está en la Biblioteca como una portada con sus opciones (abrir y cerrar). `swift test` pasa con 208 pruebas.
+
+Comprobaciones del dueño: superadas (2026-12-10).

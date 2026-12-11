@@ -1,8 +1,9 @@
 import SwiftUI
 import UnboundCore
 
-/// The Library screen: every installed game as a vertical cover: favourites first, then A–Z.
-/// The background is the focused game's art, darker than on Home so the grid reads well.
+/// The Library screen: the stores on top (Steam, as a cover with its logo), then every installed
+/// game as a vertical cover: favourites first, then A–Z. The background is the focused game's
+/// art, darker than on Home so the grid reads well.
 struct LibraryView: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,6 +11,7 @@ struct LibraryView: View {
     static let tile = CGSize(width: 150, height: 225)
     static let spacing: CGFloat = 24
     static let gutter: CGFloat = 52
+    private static let storeID = "store-steam"
 
     var body: some View {
         let nav = model.navigator
@@ -25,47 +27,133 @@ struct LibraryView: View {
                 .padding(.leading, Self.gutter)
                 .accessibilityAddTraits(.isHeader)
 
-            if nav.library.isEmpty {
-                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color.consoleSoft)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                GeometryReader { geo in
-                    let columns = Self.columns(for: geo.size.width)
-                    ScrollViewReader { proxy in
-                        ScrollView(.vertical) {
-                            LazyVGrid(
-                                columns: Array(repeating: GridItem(.fixed(Self.tile.width), spacing: Self.spacing), count: columns),
-                                alignment: .leading,
-                                spacing: Self.spacing
-                            ) {
-                                ForEach(Array(nav.library.enumerated()), id: \.element) { i, id in
-                                    cell(id: id, index: i, focused: i == nav.libraryIndex && nav.page == nil)
+            GeometryReader { geo in
+                let columns = Self.columns(for: geo.size.width)
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            sectionTitle(Text("Tiendas"))
+                            storeTile(focused: nav.libraryStoreFocused && nav.page == nil)
+                                .padding(.top, 12)
+                                .id(Self.storeID)
+
+                            if nav.library.isEmpty {
+                                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(Color.consoleSoft)
+                                    .padding(.top, 40)
+                            } else {
+                                sectionTitle(Text("Juegos · \(nav.library.count)"))
+                                    .padding(.top, 32)
+                                LazyVGrid(
+                                    columns: Array(repeating: GridItem(.fixed(Self.tile.width), spacing: Self.spacing), count: columns),
+                                    alignment: .leading,
+                                    spacing: Self.spacing
+                                ) {
+                                    ForEach(Array(nav.library.enumerated()), id: \.element) { i, id in
+                                        cell(id: id, index: i,
+                                             focused: i == nav.libraryIndex && !nav.libraryStoreFocused && nav.page == nil)
+                                    }
                                 }
+                                .padding(.top, 12)
                             }
-                            .padding(.horizontal, Self.gutter)
-                            .padding(.top, 132)
-                            .padding(.bottom, 96)
                         }
-                        .scrollIndicators(.never)
-                        .onChange(of: nav.libraryIndex, initial: true) { _, index in
-                            guard nav.library.indices.contains(index) else { return }
-                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                                proxy.scrollTo(nav.library[index], anchor: .center)
-                            }
+                        .padding(.horizontal, Self.gutter)
+                        .padding(.top, 132)
+                        .padding(.bottom, 96)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollIndicators(.never)
+                    .onChange(of: scrollTarget(nav), initial: true) { _, target in
+                        guard let target else { return }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                            proxy.scrollTo(target, anchor: .center)
                         }
                     }
-                    .onChange(of: columns, initial: true) { _, columns in
-                        model.setLibraryColumns(columns)
+                }
+                .onChange(of: columns, initial: true) { _, columns in
+                    model.setLibraryColumns(columns)
+                }
+            }
+        }
+        .overlayPreferenceValue(StoreAnchorKey.self) { anchor in
+            GeometryReader { geo in
+                if let dialog = nav.dialog, dialog.kind == .storeOptions, let anchor {
+                    let tile = geo[anchor]
+                    ZStack(alignment: .topLeading) {
+                        // A click anywhere else closes Steam's menu.
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { model.handle(.back) }
+                        StoreOptionsMenu(dialog: dialog)
+                            .offset(x: tile.minX, y: tile.maxY + 8)
+                            .transition(reduceMotion
+                                ? .opacity
+                                : .scale(scale: 0.97, anchor: .topLeading).combined(with: .opacity))
                     }
                 }
             }
+            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: nav.dialog?.kind == .storeOptions ? 0.15 : 0.12),
+                       value: nav.dialog?.kind == .storeOptions)
         }
     }
 
     static func columns(for width: CGFloat) -> Int {
         max(1, Int((width - 2 * gutter + spacing) / (tile.width + spacing)))
+    }
+
+    /// What to keep in view: Steam, or the focused game.
+    private func scrollTarget(_ nav: ConsoleNavigator) -> String? {
+        if nav.libraryStoreFocused { return Self.storeID }
+        return nav.library.indices.contains(nav.libraryIndex) ? nav.library[nav.libraryIndex] : nil
+    }
+
+    private func sectionTitle(_ text: Text) -> some View {
+        text
+            .textCase(.uppercase)
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.9)
+            .foregroundStyle(Color.consoleMute)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Steam as a cover: its brand gradient with the logo where a game's art goes.
+    private func storeTile(focused: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0x2A / 255, green: 0x47 / 255, blue: 0x5E / 255),
+                        Color(red: 0x1B / 255, green: 0x28 / 255, blue: 0x38 / 255),
+                        Color(red: 0x17 / 255, green: 0x1A / 255, blue: 0x21 / 255),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                Image(.storeSteam)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: Self.tile.width * 0.46)
+                    .foregroundStyle(.white)
+            }
+            .frame(width: Self.tile.width, height: Self.tile.height)
+            .coverStyle(focused: focused)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
+            .anchorPreference(key: StoreAnchorKey.self, value: .bounds) { $0 }
+            .contentShape(Rectangle())
+            .gesture(TapGesture(count: 2).onEnded {
+                model.focusStore()
+                model.handle(.confirm)
+            })
+            .simultaneousGesture(TapGesture().onEnded { model.focusStore() })
+
+            Text(verbatim: "Steam")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.consoleSoft)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Steam"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(focused ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -85,5 +173,59 @@ struct LibraryView: View {
                 .accessibilityAddTraits(focused ? .isSelected : [])
                 .id(id)
         }
+    }
+}
+
+/// Where the Steam cover sits, so its small menu can open right under it.
+private struct StoreAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// Steam's small menu, under its cover: Abrir Steam and Cerrar Steam.
+private struct StoreOptionsMenu: View {
+    let dialog: Dialog
+
+    @Environment(ConsoleModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(Array(dialog.options.enumerated()), id: \.offset) { i, option in
+                row(option, index: i)
+            }
+        }
+        .padding(4)
+        .frame(width: 210)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            shape.fill(Color(red: 0x1A / 255, green: 0x1C / 255, blue: 0x21 / 255))
+                .overlay(shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.5), radius: 4, y: 4)
+        }
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func row(_ option: DialogOption, index: Int) -> some View {
+        let focused = dialog.focused == index
+        return Button {
+            model.focusDialog(index)
+            model.handle(.confirm)
+        } label: {
+            Text(option == .closeSteam ? "Cerrar Steam" : "Abrir Steam")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(focused ? Color.consoleBackground : Color.consoleInk)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .background {
+                    if focused {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.consoleInk)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityAddTraits(focused ? .isSelected : [])
     }
 }

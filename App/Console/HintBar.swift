@@ -59,6 +59,12 @@ struct HintBar: View {
             return nav.focusedItemID == nil ? [menu] : [menu] + gameHints
         case .library:
             let back = Hint(action: .back, label: "Atrás")
+            if nav.libraryStoreFocused {
+                let steam = nav.steamInstalled
+                    ? [Hint(action: .options, label: "Opciones"), Hint(action: .confirm, label: "Abrir Steam")]
+                    : [Hint(action: .confirm, label: "Instalar Steam")]
+                return [back] + steam
+            }
             return nav.focusedItemID == nil ? [back] : [back] + gameHints
         }
     }

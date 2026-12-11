@@ -268,6 +268,12 @@ final class ConsoleModel {
         syncPageAchievements()
     }
 
+    func focusStore() {
+        noteInput()
+        navigator.focusStore()
+        syncPageAchievements()
+    }
+
     func focusPage(_ target: PageFocus) {
         noteInput()
         navigator.focusPage(target)
