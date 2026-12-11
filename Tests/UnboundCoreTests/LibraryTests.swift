@@ -157,4 +157,72 @@ import Testing
         #expect(tabs[1].genre?.name == "Action")
         #expect(tabs[1].games.count == 2)
     }
+
+    // MARK: - Mac Steam
+
+    @Test func macItemsHaveMacIDsAndNoAntiCheat() {
+        var a = app(367520, "Hollow Knight"); a.hasAntiCheat = true
+        let items = Library.compose(apps: [a], playtime: { _ in nil }, steamWroteAt: nil, state: LibraryState(), store: .mac)
+        #expect(items[0].id == "steam-mac:367520")
+        #expect(items[0].store == .mac)
+        #expect(!items[0].hasAntiCheat)
+    }
+
+    @Test func favoriteAndSessionsCountAcrossBothIDs() {
+        var state = LibraryState()
+        state.toggleFavorite("steam-win:367520")
+        state.record(PlaySession(itemID: "steam-win:367520", start: t0, end: t0.addingTimeInterval(600)))
+        let items = Library.compose(apps: [app(367520, "Hollow Knight")], playtime: { _ in nil },
+                                    steamWroteAt: nil, state: state, store: .mac)
+        #expect(items[0].isFavorite)
+        #expect(items[0].playtimeMinutes == 10)
+        #expect(items[0].lastPlayed == t0)
+    }
+
+    @Test func macWinsUnlessWindowsIsPreferred() {
+        let win = Library.compose(apps: [app(367520, "Hollow Knight"), app(570, "Dota 2")], playtime: { _ in nil },
+                                  steamWroteAt: nil, state: LibraryState())
+        let mac = Library.compose(apps: [app(367520, "Hollow Knight")], playtime: { _ in nil },
+                                  steamWroteAt: nil, state: LibraryState(), store: .mac)
+        let merged = Library.merge(windows: win, mac: mac, preferWindows: [])
+        #expect(Set(merged.items.map(\.id)) == ["steam-mac:367520", "steam-win:570"])
+        #expect(merged.withOtherCopy == ["steam-mac:367520"])
+        let preferred = Library.merge(windows: win, mac: mac, preferWindows: [367520])
+        #expect(Set(preferred.items.map(\.id)) == ["steam-win:367520", "steam-win:570"])
+        #expect(preferred.withOtherCopy == ["steam-win:367520"])
+    }
+
+    @Test func mergeWithOnlyWindowsCopyHasNoOtherCopy() {
+        let win = Library.compose(apps: [app(367520, "Hollow Knight")], playtime: { _ in nil },
+                                  steamWroteAt: nil, state: LibraryState())
+        let merged = Library.merge(windows: win, mac: [], preferWindows: [])
+        #expect(merged.items.map(\.id) == ["steam-win:367520"])
+        #expect(merged.withOtherCopy.isEmpty)
+    }
+
+    @Test func favoriteToggleCoversBothIDs() {
+        var state = LibraryState()
+        state.toggleFavorite("steam-win:367520")
+        state.toggleFavorite("steam-mac:367520", aliases: LibraryItem.steamIDs(367520))
+        #expect(state.favorites.isEmpty)
+        state.toggleFavorite("steam-mac:367520", aliases: LibraryItem.steamIDs(367520))
+        #expect(state.favorites == ["steam-mac:367520"])
+    }
+
+    @Test func decodesStateWrittenBeforePreferWindows() throws {
+        let json = #"{"favorites":["steam-win:570"],"sessions":[]}"#
+        let state = try JSONDecoder().decode(LibraryState.self, from: Data(json.utf8))
+        #expect(state.favorites == ["steam-win:570"])
+        #expect(state.preferWindows.isEmpty)
+    }
+
+    @Test func preferWindowsTogglesAndRoundTrips() throws {
+        var state = LibraryState()
+        state.togglePreferWindows(367520)
+        #expect(state.preferWindows == [367520])
+        let back = try JSONDecoder().decode(LibraryState.self, from: JSONEncoder().encode(state))
+        #expect(back.preferWindows == [367520])
+        state.togglePreferWindows(367520)
+        #expect(state.preferWindows.isEmpty)
+    }
 }

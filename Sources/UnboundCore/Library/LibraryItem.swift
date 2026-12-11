@@ -11,9 +11,10 @@ public struct LibraryItem: Sendable, Equatable, Identifiable {
     public var playtimeMinutes: Int?
     public var isFavorite: Bool
     public var hasAntiCheat: Bool
+    public var store: SteamStore
 
     public init(id: String, appID: Int, name: String, installDir: URL, sizeOnDisk: Int64, lastPlayed: Date?,
-                playtimeMinutes: Int?, isFavorite: Bool, hasAntiCheat: Bool) {
+                playtimeMinutes: Int?, isFavorite: Bool, hasAntiCheat: Bool, store: SteamStore = .windows) {
         self.id = id
         self.appID = appID
         self.name = name
@@ -23,19 +24,41 @@ public struct LibraryItem: Sendable, Equatable, Identifiable {
         self.playtimeMinutes = playtimeMinutes
         self.isFavorite = isFavorite
         self.hasAntiCheat = hasAntiCheat
+        self.store = store
     }
 
     public static func steamWindowsID(_ appID: Int) -> String { "steam-win:\(appID)" }
+    public static func steamMacID(_ appID: Int) -> String { "steam-mac:\(appID)" }
+    /// Both ids a game can have: favorites and sessions of either belong to it.
+    public static func steamIDs(_ appID: Int) -> [String] { [steamWindowsID(appID), steamMacID(appID)] }
+
+    public static func steamID(_ appID: Int, store: SteamStore) -> String {
+        store == .mac ? steamMacID(appID) : steamWindowsID(appID)
+    }
+}
+
+/// The Windows and Mac lists made into one: one entry per game, and which entries have a copy
+/// in the other Steam too.
+public struct MergedLibrary: Sendable, Equatable {
+    public var items: [LibraryItem]
+    public var withOtherCopy: Set<String>
+
+    public init(items: [LibraryItem], withOtherCopy: Set<String>) {
+        self.items = items
+        self.withOtherCopy = withOtherCopy
+    }
 }
 
 public enum Library {
     /// Steam is the source of truth. Unbound's own sessions only fill the gap until Steam writes its files,
     /// so the result is never less than what Steam says.
+    /// A game installed in both Steams is one game: sessions and the favorite of either id count.
     public static func compose(apps: [SteamApp], playtime: (SteamApp) -> Int?, steamWroteAt: Date?,
-                               state: LibraryState) -> [LibraryItem] {
+                               state: LibraryState, store: SteamStore = .windows) -> [LibraryItem] {
         apps.map { app in
-            let id = LibraryItem.steamWindowsID(app.appID)
-            let sessions = state.sessions.filter { $0.itemID == id }
+            let id = LibraryItem.steamID(app.appID, store: store)
+            let ids = Set(LibraryItem.steamIDs(app.appID))
+            let sessions = state.sessions.filter { ids.contains($0.itemID) }
             let lastSession = sessions.map(\.start).max()
             let lastPlayed = [app.lastPlayed, lastSession].compactMap { $0 }.max()
             let unseen = sessions.filter { s in steamWroteAt.map { s.end > $0 } ?? true }
@@ -44,8 +67,28 @@ public enum Library {
             let minutes: Int? = steamMinutes == nil && extraMinutes == 0 ? nil : (steamMinutes ?? 0) + extraMinutes
             return LibraryItem(id: id, appID: app.appID, name: app.name, installDir: app.installDir,
                                sizeOnDisk: app.sizeOnDisk, lastPlayed: lastPlayed, playtimeMinutes: minutes,
-                               isFavorite: state.favorites.contains(id), hasAntiCheat: app.hasAntiCheat)
+                               isFavorite: !state.favorites.isDisjoint(with: ids),
+                               hasAntiCheat: store == .windows && app.hasAntiCheat, store: store)
         }
+    }
+
+    /// One entry per game: the Mac copy wins unless the owner chose to play the Windows one.
+    public static func merge(windows: [LibraryItem], mac: [LibraryItem], preferWindows: Set<Int>) -> MergedLibrary {
+        let macByApp = Dictionary(mac.map { ($0.appID, $0) }, uniquingKeysWith: { a, _ in a })
+        let windowsApps = Set(windows.map(\.appID))
+        var items: [LibraryItem] = []
+        var withOtherCopy: Set<String> = []
+        for item in windows {
+            guard let macItem = macByApp[item.appID] else {
+                items.append(item)
+                continue
+            }
+            let chosen = preferWindows.contains(item.appID) ? item : macItem
+            items.append(chosen)
+            withOtherCopy.insert(chosen.id)
+        }
+        items += mac.filter { !windowsApps.contains($0.appID) }
+        return MergedLibrary(items: items, withOtherCopy: withOtherCopy)
     }
 
     /// Favorites first, then most recently played; never-played games last.
