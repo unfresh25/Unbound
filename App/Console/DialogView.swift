@@ -54,9 +54,16 @@ struct DialogView: View {
             model.focusDialog(index)
             model.handle(.confirm)
         } label: {
-            Text(label(for: option))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(focused ? Color.consoleBackground : Color.consoleInk)
+            HStack(spacing: 10) {
+                if let icon = icon(for: option) {
+                    Image(icon)
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                }
+                Text(label(for: option))
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .foregroundStyle(focused ? Color.consoleBackground : Color.consoleInk)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background {
                     let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -103,6 +110,17 @@ struct DialogView: View {
         case .closeSteamWhileDownloading:
             Copy(title: String(localized: "Steam está descargando"),
                  message: String(localized: "Si lo cierras ahora, la descarga se pausará."))
+        }
+    }
+
+    private func icon(for option: DialogOption) -> ImageResource? {
+        switch option {
+        case .library: .iconLibrary
+        case .openSteam: .iconPlay
+        case .installSteam: .iconDownload
+        case .closeSteam: .iconClose
+        case .quit: .iconQuit
+        default: nil
         }
     }
 

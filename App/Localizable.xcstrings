@@ -142,6 +142,16 @@
         }
       }
     },
+    "Biblioteca" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library"
+          }
+        }
+      }
+    },
     "Borrar" : {
       "localizations" : {
         "en" : {

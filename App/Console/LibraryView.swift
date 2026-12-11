@@ -1,9 +1,9 @@
 import SwiftUI
 import UnboundCore
 
-/// Every installed game as a vertical cover: favourites first, then A–Z.
+/// The Library screen: every installed game as a vertical cover: favourites first, then A–Z.
 /// The background is the focused game's art, darker than on Home so the grid reads well.
-struct GamesGridView: View {
+struct LibraryView: View {
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,6 +15,15 @@ struct GamesGridView: View {
         let nav = model.navigator
         ZStack(alignment: .topLeading) {
             BackdropView(item: model.focusedItem, dim: 0.85)
+
+            ConsoleTopBar()
+
+            Text("Biblioteca")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.consoleInk)
+                .padding(.top, 84)
+                .padding(.leading, Self.gutter)
+                .accessibilityAddTraits(.isHeader)
 
             if nav.library.isEmpty {
                 Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
@@ -36,7 +45,7 @@ struct GamesGridView: View {
                                 }
                             }
                             .padding(.horizontal, Self.gutter)
-                            .padding(.top, 88)
+                            .padding(.top, 132)
                             .padding(.bottom, 96)
                         }
                         .scrollIndicators(.never)

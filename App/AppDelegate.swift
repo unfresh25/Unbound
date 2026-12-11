@@ -1,23 +1,24 @@
 import AppKit
 import UnboundCore
 
-/// Owns the console model, remembers full screen, and runs the quit flow: Steam closes with
+/// Owns the console model, opens the console in full screen, and runs the quit flow: Steam closes with
 /// Unbound unless a game is running or Steam is downloading. Then Unbound steps out of the Dock,
 /// waits, and quits. A shutdown, restart or logout never waits.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = ConsoleModel()
 
-    private static let fullScreenKey = "console.fullScreen"
-    private var restored = false
+    private var enteredFullScreen = false
     private var waitingToQuit: Task<Void, Never>?
     private var quitApproved = false
     private var systemShuttingDown = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(didEnterFullScreen), name: NSWindow.didEnterFullScreenNotification, object: nil)
-        center.addObserver(self, selector: #selector(didExitFullScreen), name: NSWindow.didExitFullScreenNotification, object: nil)
-        center.addObserver(self, selector: #selector(didBecomeKey), name: NSWindow.didBecomeKeyNotification, object: nil)
+        // The old "remember full screen" preference is gone: the console always opens full screen.
+        UserDefaults.standard.removeObject(forKey: "console.fullScreen")
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didBecomeKey), name: NSWindow.didBecomeKeyNotification, object: nil)
+        // SwiftUI may have made the window key before the app finished launching.
+        if let window = Self.consoleWindow, window.isKeyWindow { enterFullScreen(window) }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(willPowerOff), name: NSWorkspace.willPowerOffNotification, object: nil)
     }
@@ -123,20 +124,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return window
     }
 
-    @objc private func didEnterFullScreen(_ note: Notification) {
-        guard Self.console(note) != nil else { return }
-        UserDefaults.standard.set(true, forKey: Self.fullScreenKey)
-    }
-
-    @objc private func didExitFullScreen(_ note: Notification) {
-        guard Self.console(note) != nil else { return }
-        UserDefaults.standard.set(false, forKey: Self.fullScreenKey)
-    }
-
     @objc private func didBecomeKey(_ note: Notification) {
-        guard !restored, let window = Self.console(note) else { return }
-        restored = true
-        if UserDefaults.standard.bool(forKey: Self.fullScreenKey), !window.styleMask.contains(.fullScreen) {
+        guard let window = Self.console(note) else { return }
+        enterFullScreen(window)
+    }
+
+    /// Only the first time: leaving full screen with the system shortcut stays windowed this session.
+    private func enterFullScreen(_ window: NSWindow) {
+        guard !enteredFullScreen else { return }
+        enteredFullScreen = true
+        if !window.styleMask.contains(.fullScreen) {
             window.toggleFullScreen(nil)
         }
     }

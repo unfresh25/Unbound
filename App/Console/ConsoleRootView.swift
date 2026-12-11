@@ -58,7 +58,7 @@ struct ConsoleRootView: View {
         case .home:
             HomeView()
         case .library:
-            GamesGridView()
+            LibraryView()
         }
     }
 
