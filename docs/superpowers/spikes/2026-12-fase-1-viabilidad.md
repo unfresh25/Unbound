@@ -114,6 +114,6 @@ Comprobaciones del dueño: superadas (2026-12-11).
 - **Qué hay:** en la Biblioteca, la portada "Instalador" lista los instaladores de Descargas (sin parches, GOG Galaxy ni Steam); también se puede elegir otro archivo o soltarlo sobre la ventana. Cada juego va en un bottle propio con DXVK. Los instaladores Inno Setup se instalan solos; los demás muestran su ventana. El juego sale de `goggame-<id>.info` o de los `.exe` nuevos; si hay varios, se elige con el mando.
 - **Encontrado en el bottle real:** GOG deja también una copia suelta de `goggame-<id>.info` en `ProgramData/GOG.com/supportInstaller`; solo cuenta la que tiene el juego al lado.
 - **Portada:** la de Steam cuando el nombre coincide exactamente en su tienda (*The Last Spell* → 1105670, *Overcooked! 2* → 728880).
-- **Pruebas:** `swift test` pasa con 323 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
+- **Pruebas:** `swift test` pasa con 327 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
 
 Comprobaciones del dueño: pendientes (instalar *Overcooked 2* desde la consola).
