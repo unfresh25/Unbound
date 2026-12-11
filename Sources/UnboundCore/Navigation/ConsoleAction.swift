@@ -13,7 +13,8 @@ public enum ConsoleScreen: Sendable, Equatable {
 
 public enum PageOption: Int, CaseIterable, Sendable {
     /// `switchCopy` only shows for a game installed in both Steams; Desinstalar stays last.
-    case favorite, files, switchCopy, uninstall
+    /// A Mac app has `hide` instead: Unbound doesn't delete apps.
+    case favorite, files, switchCopy, uninstall, hide
 }
 
 public enum PageTab: Int, CaseIterable, Sendable {
@@ -42,9 +43,13 @@ public struct OpenPage: Sendable, Equatable {
     /// The game is installed in both Steams, so Gestionar offers to play the other copy.
     public internal(set) var hasOtherCopy = false
 
+    /// The game is a Mac app from outside Steam.
+    public internal(set) var isMacApp = false
+
     /// Gestionar's options, top to bottom.
     public var options: [PageOption] {
-        hasOtherCopy ? [.favorite, .files, .switchCopy, .uninstall] : [.favorite, .files, .uninstall]
+        if isMacApp { return [.favorite, .files, .hide] }
+        return hasOtherCopy ? [.favorite, .files, .switchCopy, .uninstall] : [.favorite, .files, .uninstall]
     }
 
     public init(itemID: String, tab: PageTab = .play, focus: PageFocus = .playButton, filter: AchievementFilter = .all) {
@@ -94,6 +99,8 @@ public enum ConsoleCommand: Sendable, Equatable {
     case toggleFavorite(String)
     case revealFiles(String)
     case uninstall(String)
+    /// Take a Mac app out of Home, or bring it back.
+    case toggleHidden(String)
     case openSteam
     case installSteam
     case closeSteam

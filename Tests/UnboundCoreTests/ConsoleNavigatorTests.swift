@@ -13,10 +13,10 @@ import Testing
     func navigator(antiCheat: Set<String> = [], steamInstalled: Bool = true,
                    tabs: [HomeTab] = tabs, library: [String] = ["a", "b", "c"],
                    macSteamInstalled: Bool = false, macGames: Set<String> = [],
-                   withOtherCopy: Set<String> = []) -> ConsoleNavigator {
+                   withOtherCopy: Set<String> = [], macApps: Set<String> = []) -> ConsoleNavigator {
         var nav = ConsoleNavigator()
         nav.update(tabs: tabs, library: library, antiCheat: antiCheat, steamInstalled: steamInstalled,
-                   macSteamInstalled: macSteamInstalled, macGames: macGames, withOtherCopy: withOtherCopy)
+                   macSteamInstalled: macSteamInstalled, macGames: macGames, withOtherCopy: withOtherCopy, macApps: macApps)
         nav.setLibraryColumns(3)
         return nav
     }
@@ -932,5 +932,43 @@ import Testing
         #expect(nav.page?.itemID == "a2")
         #expect(nav.page?.tab == .manage)
         #expect(nav.page?.options.contains(.switchCopy) == true)
+    }
+
+    // MARK: - Mac apps
+
+    @Test func macAppPageOffersHideInsteadOfUninstall() {
+        var nav = navigator(macGames: ["a"], macApps: ["a"])
+        _ = nav.handle(.options)
+        #expect(nav.page?.options == [.favorite, .files, .hide])
+        nav.selectPageTab(.manage)
+        nav.focusPage(.option(.files)); _ = nav.handle(.down)
+        #expect(nav.page?.focus == .option(.hide))
+        _ = nav.handle(.down)
+        #expect(nav.page?.focus == .option(.hide))
+        #expect(nav.handle(.confirm) == .toggleHidden("a"))
+    }
+
+    @Test func steamPagesKeepTheirOptions() {
+        var nav = navigator(macApps: ["b"])
+        _ = nav.handle(.options)
+        #expect(nav.page?.options == [.favorite, .files, .uninstall])
+    }
+
+    /// Hiding takes the game out of Home but its page, where it can be shown again, stays.
+    @Test func aHiddenGamesPageStaysOpen() {
+        var nav = navigator(macApps: ["a"])
+        _ = nav.handle(.options)
+        nav.update(tabs: [HomeTab(genre: nil, games: ["b", "c"])], library: ["b", "c", "a"], antiCheat: [],
+                   steamInstalled: true, macApps: ["a"])
+        #expect(nav.page?.itemID == "a")
+        #expect(nav.page?.options == [.favorite, .files, .hide])
+    }
+
+    @Test func failedMacAppOnlyOffersBack() {
+        var nav = navigator(macGames: ["a"], macApps: ["a"])
+        nav.present(.openFailed(itemID: "a"))
+        #expect(nav.dialog?.options == [.back])
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.dialog == nil)
     }
 }

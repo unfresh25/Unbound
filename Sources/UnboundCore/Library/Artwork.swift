@@ -42,7 +42,24 @@ public struct URLSessionArtworkFetcher: ArtworkFetcher {
     }
 }
 
-/// Finds a game's artwork: Steam's own cache first, then Unbound's cache, then Steam's CDN.
+/// Public artwork for Mac apps, by bundle id. An app that isn't here gets a cover made from its icon.
+enum MacAppArtwork {
+    static func url(_ kind: ArtworkKind, bundleID: String) -> URL? {
+        switch (bundleID, kind) {
+        case ("com.riotgames.leagueoflegends", .capsule): riot("loading/Yasuo_0.jpg")
+        case ("com.riotgames.leagueoflegends", .hero): riot("splash/Yasuo_0.jpg")
+        default: nil
+        }
+    }
+
+    /// Riot's Data Dragon, its public art for fan projects.
+    private static func riot(_ path: String) -> URL {
+        URL(string: "https://ddragon.leagueoflegends.com/cdn/img/champion")!.appending(path: path)
+    }
+}
+
+/// Finds a game's artwork: Steam's own cache first, then Unbound's cache, then Steam's CDN
+/// (or, for a Mac app, its maker's public art).
 public struct ArtworkResolver: Sendable {
     static let cdn = URL(string: "https://cdn.cloudflare.steamstatic.com/steam/apps")!
     static let missingRetry: TimeInterval = 7 * 86_400
@@ -61,18 +78,29 @@ public struct ArtworkResolver: Sendable {
 
     /// Only files already on disk; never touches the network.
     public func local(_ kind: ArtworkKind, appID: Int) -> URL? {
-        steamCache(kind, appID: appID) ?? ownCache(kind, appID: appID)
+        steamCache(kind, appID: appID) ?? ownCache(kind, key: "\(appID)")
     }
 
     public func resolve(_ kind: ArtworkKind, appID: Int) async -> URL? {
-        if let url = local(kind, appID: appID) { return url }
-        let dir = cacheDir.appending(path: "\(appID)")
+        if let url = steamCache(kind, appID: appID) { return url }
+        return await cached(kind, key: "\(appID)", from: Self.cdn.appending(path: "\(appID)").appending(path: kind.cdnName))
+    }
+
+    /// A Mac app's art; nil (without asking anyone) when none is known for it.
+    public func resolve(_ kind: ArtworkKind, bundleID: String) async -> URL? {
+        guard let url = MacAppArtwork.url(kind, bundleID: bundleID) else { return nil }
+        return await cached(kind, key: bundleID, from: url)
+    }
+
+    /// Unbound's own copy, downloaded the first time; one the server doesn't have waits a week.
+    private func cached(_ kind: ArtworkKind, key: String, from url: URL) async -> URL? {
+        if let file = ownCache(kind, key: key) { return file }
+        let dir = cacheDir.appending(path: key)
         let marker = dir.appending(path: "\(kind.rawValue).missing")
         if let text = try? String(contentsOf: marker, encoding: .utf8), let at = TimeInterval(text),
            now().timeIntervalSince1970 - at < Self.missingRetry {
             return nil
         }
-        let url = Self.cdn.appending(path: "\(appID)").appending(path: kind.cdnName)
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             guard let data = try await fetcher.fetch(url) else {
@@ -87,8 +115,8 @@ public struct ArtworkResolver: Sendable {
         }
     }
 
-    private func ownCache(_ kind: ArtworkKind, appID: Int) -> URL? {
-        let file = cacheDir.appending(path: "\(appID)").appending(path: kind.cacheFileName)
+    private func ownCache(_ kind: ArtworkKind, key: String) -> URL? {
+        let file = cacheDir.appending(path: key).appending(path: kind.cacheFileName)
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 

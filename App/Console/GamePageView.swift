@@ -344,6 +344,7 @@ extension PageTabBody {
         case .files: "Ver archivos"
         case .switchCopy: item.store == .mac ? "Jugar la versión de Windows" : "Jugar la versión de Mac"
         case .uninstall: "Desinstalar"
+        case .hide: item.isHidden ? "Mostrar" : "Ocultar"
         }
     }
 }

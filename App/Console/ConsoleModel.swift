@@ -458,6 +458,12 @@ final class ConsoleModel {
                 } else {
                     try await steamController?.uninstall(appID: appID)
                 }
+            case .toggleHidden(let id):
+                let store = LibraryStateStore(paths: paths)
+                var state = store.load()
+                state.toggleHidden(id)
+                try store.save(state)
+                reloadLibrary()
             case .openSteam:
                 try await steamController?.open()
             case .closeSteam:

@@ -23,6 +23,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var antiCheat: Set<String> = []
     /// Games that come from Mac Steam.
     public private(set) var macGames: Set<String> = []
+    /// Games that are Mac apps from outside Steam.
+    public private(set) var macApps: Set<String> = []
     /// Games installed in both Steams.
     public private(set) var withOtherCopy: Set<String> = []
 
@@ -51,7 +53,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     /// Keeps the tab by genre and the focus by game id; a vanished tab falls back to "Todos".
     public mutating func update(tabs newTabs: [HomeTab], library newLibrary: [String], antiCheat: Set<String>, steamInstalled: Bool,
-                                macSteamInstalled: Bool = false, macGames: Set<String> = [], withOtherCopy: Set<String> = []) {
+                                macSteamInstalled: Bool = false, macGames: Set<String> = [], withOtherCopy: Set<String> = [],
+                                macApps: Set<String> = []) {
         let genreID = tabs.indices.contains(tabIndex) ? tabs[tabIndex].genre?.id : nil
         let homeID = homeGame
         let libraryID = libraryGame
@@ -63,6 +66,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         self.macSteamInstalled = macSteamInstalled
         self.macGames = macGames
         self.withOtherCopy = withOtherCopy
+        self.macApps = macApps
 
         tabIndex = tabs.firstIndex { $0.genre?.id == genreID } ?? 0
         railIndex = Self.index(of: homeID, in: homeGames, clamping: railIndex)
@@ -73,6 +77,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         }
         if var open = page {
             open.setHasOtherCopy(withOtherCopy.contains(open.itemID))
+            open.isMacApp = macApps.contains(open.itemID)
             page = open
         }
         if libraryStore == .mac, !macSteamInstalled { libraryStore = .windows }
@@ -247,7 +252,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case .menu: [.home, .library, .quit]
         case .antiCheat: [.playAnyway, .cancel]
         case .opening: [.back]
-        case .openFailed: [.openSteam, .back]
+        case .openFailed(let id): macApps.contains(id) ? [.back] : [.openSteam, .back]
         case .foreignSteam: [.restartSteam, .playAnyway]
         case .closeSteamWhileDownloading: [.closeAnyway, .cancel]
         case .storeOptions: [.openSteam, .closeSteam]
@@ -265,6 +270,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     private mutating func openPage(_ id: String) {
         page = OpenPage(itemID: id)
         page?.setHasOtherCopy(withOtherCopy.contains(id))
+        page?.isMacApp = macApps.contains(id)
         lastDirection = 0
     }
 
@@ -384,6 +390,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
             case .files: .revealFiles(id)
             case .switchCopy: .switchCopy(id)
             case .uninstall: .uninstall(id)
+            case .hide: .toggleHidden(id)
             }
         default:
             let before = page.tabIndex

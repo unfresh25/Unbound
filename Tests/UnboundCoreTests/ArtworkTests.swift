@@ -90,4 +90,36 @@ final class FakeArtworkFetcher: ArtworkFetcher, @unchecked Sendable {
         #expect(r.local(.capsule, appID: 1) == nil)
         #expect(await r.resolve(.capsule, appID: 1) == nil)
     }
+
+    // MARK: - Mac apps
+
+    @Test func leagueArtComesFromRiot() async throws {
+        let cover = URL(string: "https://ddragon.leagueoflegends.com/cdn/img/champion/loading/Yasuo_0.jpg")!
+        let splash = URL(string: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg")!
+        let fetcher = FakeArtworkFetcher([cover: Data("c".utf8), splash: Data("s".utf8)])
+        let resolver = resolver(fetcher)
+        let id = "com.riotgames.leagueoflegends"
+        let file = try #require(await resolver.resolve(.capsule, bundleID: id))
+        #expect(try Data(contentsOf: file) == Data("c".utf8))
+        #expect(await resolver.resolve(.capsule, bundleID: id) == file)
+        #expect(await resolver.resolve(.hero, bundleID: id) != nil)
+        #expect(await resolver.resolve(.logo, bundleID: id) == nil)
+        #expect(fetcher.requests == [cover, splash])
+    }
+
+    @Test func missingLeagueArtIsNotAskedAgainForAWeek() async {
+        let fetcher = FakeArtworkFetcher()
+        #expect(await resolver(fetcher).resolve(.hero, bundleID: "com.riotgames.leagueoflegends") == nil)
+        #expect(await resolver(fetcher).resolve(.hero, bundleID: "com.riotgames.leagueoflegends") == nil)
+        #expect(fetcher.requests.count == 1)
+    }
+
+    @Test func appsWithoutArtNeverAskTheNetwork() async {
+        let fetcher = FakeArtworkFetcher()
+        for kind in ArtworkKind.allCases {
+            #expect(await resolver(fetcher).resolve(kind, bundleID: "com.example.game") == nil)
+        }
+        #expect(fetcher.requests.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: cacheDir.appending(path: "com.example.game").path))
+    }
 }
