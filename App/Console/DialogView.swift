@@ -90,7 +90,9 @@ struct DialogView: View {
         switch kind {
         case .openFailed(let id):
             Copy(title: String(localized: "No se abrió \(name(id))"),
-                 message: String(localized: "Puede que Steam esté actualizándose o necesite que inicies sesión."))
+                 message: model.item(id).map { $0.store == nil } == true
+                     ? String(localized: "Puede que se esté actualizando o que necesite algo de ti antes de abrirse.")
+                     : String(localized: "Puede que Steam esté actualizándose o necesite que inicies sesión."))
         case .antiCheat(let id):
             Copy(title: name(id),
                  message: String(localized: "\(name(id)) parece usar antitrampas y probablemente no funcione en Mac."))

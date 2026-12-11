@@ -167,8 +167,8 @@ extension BackdropView where OverArt == EmptyView {
 
 // MARK: - Colour from artwork
 
-/// Draws `content` with the average colour of one of the game's images, or the neutral
-/// colour when that image doesn't exist.
+/// Draws `content` with the average colour of one of the game's images (a Mac app's icon), or
+/// the neutral colour when that image doesn't exist.
 struct PaletteGradient<Content: View>: View {
     let item: LibraryItem
     let source: ArtworkKind
@@ -192,7 +192,11 @@ struct PaletteGradient<Content: View>: View {
                 return
             }
             color = nil
-            let average = await model.artwork(source, for: item).asyncMap(ArtworkPalette.averageColor)
+            let average = if item.store == nil {
+                await AppIcon.image(for: item).asyncMap(AppIcon.averageColor)
+            } else {
+                await model.artwork(source, for: item).asyncMap(ArtworkPalette.averageColor)
+            }
             ArtworkPalette.cache[key] = .some(average ?? nil)
             color = (average ?? nil).map(Color.init)
         }

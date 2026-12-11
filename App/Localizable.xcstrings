@@ -12,6 +12,26 @@
         }
       }
     },
+    "%@ se está abriendo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is opening"
+          }
+        }
+      }
+    },
+    "%@ sigue abierto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is still open"
+          }
+        }
+      }
+    },
     "Abriendo %@…" : {
       "localizations" : {
         "en" : {
@@ -532,6 +552,16 @@
         }
       }
     },
+    "Mostrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        }
+      }
+    },
     "Mostrar en Finder" : {
       "localizations" : {
         "en" : {
@@ -622,6 +652,26 @@
         }
       }
     },
+    "Ocultar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
+          }
+        }
+      }
+    },
+    "Oculto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden"
+          }
+        }
+      }
+    },
     "Opciones" : {
       "localizations" : {
         "en" : {
@@ -688,6 +738,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Steam may be updating or need you to sign in."
+          }
+        }
+      }
+    },
+    "Puede que se esté actualizando o que necesite algo de ti antes de abrirse." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It may be updating, or need something from you before it opens."
           }
         }
       }

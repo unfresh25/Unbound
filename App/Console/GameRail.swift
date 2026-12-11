@@ -101,11 +101,14 @@ private struct StoreLabel: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(.storeSteam)
-                .resizable()
-                .frame(width: 16, height: 16)
-                .foregroundStyle(.white.opacity(0.9))
-                .accessibilityLabel(Text(verbatim: "Steam"))
+            // A Mac app comes from no store; its cover already says "Mac".
+            if item.store != nil {
+                Image(.storeSteam)
+                    .resizable()
+                    .frame(width: 16, height: 16)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .accessibilityLabel(Text(verbatim: "Steam"))
+            }
             Text(item.name)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.consoleSoft)
@@ -198,6 +201,8 @@ private struct SecondaryClickCatcher: NSViewRepresentable {
 }
 
 /// A vertical cover, or one made from the name over the background's colour when Steam has none.
+/// A Mac app's shows its icon, or its maker's art, always with the name: neither carries it.
+/// A hidden game's is dimmed.
 struct GameCover: View {
     let item: LibraryItem
 
@@ -206,17 +211,24 @@ struct GameCover: View {
             PaletteGradient(item: item, source: .hero) { color in
                 LinearGradient(colors: [color, color.darkened(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
-            .overlay(alignment: .bottomLeading) {
-                Text(item.name)
-                    .font(.system(size: 15, weight: .heavy))
-                    .foregroundStyle(Color.consoleInk)
-                    .lineLimit(4)
-                    .padding(10)
+            .overlay {
+                if item.store == nil { icon } else { name }
             }
         }
+        .overlay {
+            if item.store == nil {
+                name.background(alignment: .bottom) {
+                    LinearGradient(colors: [.black.opacity(0.8), .clear], startPoint: .bottom, endPoint: .center)
+                }
+            }
+        }
+        .opacity(item.isHidden ? 0.45 : 1)
+        .background(Color.consoleBackground)
         .overlay(alignment: .topLeading) {
-            if item.store == .mac {
-                MacMark()
+            if item.isHidden {
+                CoverMark(text: "Oculto")
+            } else if item.isMac {
+                CoverMark(text: "Mac")
             } else if item.hasAntiCheat {
                 Text("Antitrampas")
                     .font(.system(size: 10, weight: .bold))
@@ -229,12 +241,38 @@ struct GameCover: View {
         }
         .accessibilityLabel(item.name)
     }
+
+    private var name: some View {
+        Text(item.name)
+            .font(.system(size: 15, weight: .heavy))
+            .foregroundStyle(Color.consoleInk)
+            .lineLimit(4)
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if let icon = AppIcon.image(for: item) {
+            GeometryReader { geo in
+                Image(decorative: icon, scale: 1)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geo.size.width * 0.62)
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .offset(y: -geo.size.height * 0.07)  // the name sits below
+            }
+        }
+    }
 }
 
-/// The small "Mac" mark on the cover of a game from Mac Steam.
-private struct MacMark: View {
+/// The small mark on a cover: "Mac" for a native game, "Oculto" for a hidden one.
+private struct CoverMark: View {
+    let text: LocalizedStringKey
+
     var body: some View {
-        Text("Mac")
+        Text(text)
             .textCase(.uppercase)
             .font(.system(size: 11, weight: .semibold))
             .tracking(0.6)

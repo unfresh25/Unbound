@@ -49,7 +49,7 @@ struct LibraryView: View {
                                     .entrance(shown, order: 3)
                                     .leavesForLaunch()
                             } else {
-                                sectionTitle(Text("Juegos · \(nav.library.count)"))
+                                sectionTitle(Text("Juegos · \(model.items.count { !$0.isHidden })"))
                                     .padding(.top, 32)
                                     .entrance(shown, order: 3)
                                     .leavesForLaunch()

@@ -117,11 +117,17 @@ struct GamePageView: View {
             .entrance(shown, order: 0, rise: 26, gap: 0.045)
 
             HStack(spacing: 7) {
-                Image(.storeSteam)
-                    .resizable()
-                    .frame(width: 14, height: 14)
-                    .accessibilityHidden(true)
-                if item.store == .mac { Text("Steam · Mac") } else { Text(verbatim: "Steam") }
+                if item.store != nil {
+                    Image(.storeSteam)
+                        .resizable()
+                        .frame(width: 14, height: 14)
+                        .accessibilityHidden(true)
+                }
+                switch item.store {
+                case .windows: Text(verbatim: "Steam")
+                case .mac: Text("Steam · Mac")
+                case nil: Text("Mac")
+                }
             }
             .textCase(.uppercase)
             .font(.system(size: 11.5, weight: .bold))

@@ -99,3 +99,11 @@ Comprobaciones del dueño: superadas (2026-12-10).
 - **Pruebas:** `swift test` pasa con 235 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
 
 Comprobaciones del dueño: superadas (2026-12-11), también con mando.
+
+## Fase 4b: juegos de Mac fuera de Steam
+
+- **Qué hay:** las apps de `/Applications` y `~/Applications` que macOS marca como juegos (en el Mac del dueño, *League of Legends*) salen solas en la consola, con la marca "Mac". Se abren con Jugar, y Unbound vuelve al cerrarlas y lleva su tiempo jugado. En Gestionar se pueden ocultar y volver a mostrar.
+- **League of Legends al arrancar:** su cliente se cierra y vuelve a abrirse unos 30 s después, y deja vivo su proceso de informes de fallos. Unbound espera hasta 60 s sin verlo durante los 2 primeros minutos, y no cuenta los procesos de informes de fallos.
+- **Pruebas:** `swift test` pasa con 265 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
+
+Comprobaciones del dueño: pendientes.
