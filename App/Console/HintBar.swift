@@ -69,7 +69,10 @@ struct HintBar: View {
         let gameHints = [Hint(action: .options, label: "Detalles"), Hint(action: .confirm, label: "Jugar")]
         switch nav.screen {
         case .home:
-            guard nav.steamInstalled else { return [menu, Hint(action: .confirm, label: "Instalar Steam")] }
+            // Without Windows Steam, A installs it, unless a Mac game is there to play.
+            guard nav.steamInstalled || nav.focusedItemID != nil else {
+                return [menu, Hint(action: .confirm, label: "Instalar Steam")]
+            }
             return nav.focusedItemID == nil ? [menu] : [menu] + gameHints
         case .library:
             let back = Hint(action: .back, label: "Atrás")

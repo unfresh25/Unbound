@@ -127,4 +127,17 @@ struct RealProcessListerTests {
         let game = ProcessSnapshot(pid: 1, arguments: ["/users/x/library/application support/steam/steamapps/common/hollow knight/hk.app/Contents/MacOS/hk"], environment: [:])
         #expect(GameDetector.isRunningNatively(installDir: Self.hollowKnight, in: [game]))
     }
+
+    @Test func nativeDetectionFollowsSymlinkedSteamFolders() throws {
+        let real = try Fixtures.tempDir().appending(path: "External/Steam")
+        let game = real.appending(path: "steamapps/common/Hollow Knight")
+        try FileManager.default.createDirectory(at: game, withIntermediateDirectories: true)
+        let link = try Fixtures.tempDir().appending(path: "Steam")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let viaLink = link.appending(path: "steamapps/common/Hollow Knight")
+        let process = ProcessSnapshot(pid: 1, arguments: [game.path + "/hk.app/Contents/MacOS/hk"], environment: [:])
+        #expect(GameDetector.isRunningNatively(installDir: viaLink, in: [process]))
+        let linked = ProcessSnapshot(pid: 2, arguments: [viaLink.path + "/hk.app/Contents/MacOS/hk"], environment: [:])
+        #expect(GameDetector.isRunningNatively(installDir: game, in: [linked]))
+    }
 }

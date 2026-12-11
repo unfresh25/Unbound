@@ -609,7 +609,8 @@ final class ConsoleModel {
     /// Whether any library game is running in Steam's bottle, however it was started.
     func gameIsRunning() async -> Bool {
         guard let steam else { return false }
-        if case .playing = tracker.phase { return true }
+        // A Mac game runs outside the bottle: closing Windows Steam doesn't touch it.
+        if case .playing(let id, _) = tracker.phase, item(id)?.store != .mac { return true }
         let windowsGames = items.filter { $0.store == .windows }
         return await PlayWatch.anyRunning(installDirNames: windowsGames.map(\.installDir.lastPathComponent), prefix: steam.prefix)
     }
