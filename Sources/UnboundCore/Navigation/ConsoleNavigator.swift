@@ -12,7 +12,10 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// In the Library, the store cover with focus, above the games: Steam (always, when there
     /// are no games) or Steam (Mac) to its right.
     public private(set) var libraryStore: SteamStore?
-    public var libraryStoreFocused: Bool { libraryStore != nil }
+    /// In the Library, the "Instalador" cover at the end of the row above the games.
+    public private(set) var libraryAddFocused = false
+    /// The focus is in the row above the games: a Steam or the installer cover.
+    public var libraryStoreFocused: Bool { libraryStore != nil || libraryAddFocused }
     /// Which way the last move went: -1 back (←, ↑, LB, an earlier item), 1 forward, 0 when the
     /// last change opened or closed something. Actions that move nothing leave it as it was.
     public private(set) var lastDirection = 0
@@ -27,6 +30,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var macApps: Set<String> = []
     /// Games installed in both Steams.
     public private(set) var withOtherCopy: Set<String> = []
+    /// Windows games Unbound installed from an installer.
+    public private(set) var windowsGames: Set<String> = []
 
     public init() {}
 
@@ -45,7 +50,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         if let page { return page.itemID }
         switch screen {
         case .home: return homeGame
-        case .library: return libraryStore == nil ? libraryGame : nil
+        case .library: return libraryStoreFocused ? nil : libraryGame
         }
     }
 
@@ -54,7 +59,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// Keeps the tab by genre and the focus by game id; a vanished tab falls back to "Todos".
     public mutating func update(tabs newTabs: [HomeTab], library newLibrary: [String], antiCheat: Set<String>, steamInstalled: Bool,
                                 macSteamInstalled: Bool = false, macGames: Set<String> = [], withOtherCopy: Set<String> = [],
-                                macApps: Set<String> = []) {
+                                macApps: Set<String> = [], windowsGames: Set<String> = []) {
         let genreID = tabs.indices.contains(tabIndex) ? tabs[tabIndex].genre?.id : nil
         let homeID = homeGame
         let libraryID = libraryGame
@@ -67,6 +72,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         self.macGames = macGames
         self.withOtherCopy = withOtherCopy
         self.macApps = macApps
+        self.windowsGames = windowsGames
 
         tabIndex = tabs.firstIndex { $0.genre?.id == genreID } ?? 0
         railIndex = Self.index(of: homeID, in: homeGames, clamping: railIndex)
@@ -81,7 +87,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
             page = open
         }
         if libraryStore == .mac, !macSteamInstalled { libraryStore = .windows }
-        if library.isEmpty, libraryStore == nil { libraryStore = .windows }
+        if library.isEmpty, !libraryStoreFocused { libraryStore = .windows }
         // A Steam's menu has nothing to open or close once that Steam is gone.
         if case .storeOptions(let store) = dialog?.kind, !(store == .mac ? macSteamInstalled : steamInstalled) {
             dialog = nil
@@ -109,6 +115,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
             guard let i = library.firstIndex(of: itemID) else { return }
             libraryIndex = i
             libraryStore = nil
+            libraryAddFocused = false
         case .home:
             if let i = homeGames.firstIndex(of: itemID) {
                 railIndex = i
@@ -146,6 +153,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         note(from: libraryPosition, to: index)
         libraryIndex = index
         libraryStore = nil
+        libraryAddFocused = false
     }
 
     /// A click on a store cover in the Library (Steam unless said otherwise).
@@ -153,6 +161,15 @@ public struct ConsoleNavigator: Sendable, Equatable {
         guard isScreenFocused(.library), store == .windows || macSteamInstalled else { return }
         note(from: libraryPosition, to: Self.position(of: store))
         libraryStore = store
+        libraryAddFocused = false
+    }
+
+    /// A click on the "Instalador" cover in the Library.
+    public mutating func focusAddTile() {
+        guard isScreenFocused(.library) else { return }
+        note(from: libraryPosition, to: Self.addPosition)
+        libraryStore = nil
+        libraryAddFocused = true
     }
 
     /// The other copy of the open page's game now has `new` as its id: the page stays on it.
@@ -189,7 +206,12 @@ public struct ConsoleNavigator: Sendable, Equatable {
         let options = options(for: kind)
         // The menu offers the other place: the Library from Home, Home from anywhere else.
         let suggested: DialogOption = screen == .home && page == nil ? .library : .home
-        let focused = kind == .menu ? options.firstIndex(of: suggested) ?? 0 : 0
+        let focused = switch kind {
+        case .menu: options.firstIndex(of: suggested) ?? 0
+        // Deleting a game starts on Cancelar: a stray press keeps it.
+        case .confirmUninstall: options.firstIndex(of: .cancel) ?? 0
+        default: 0
+        }
         dialog = Dialog(kind: kind, options: options, focused: focused)
         lastDirection = 0
     }
@@ -219,14 +241,18 @@ public struct ConsoleNavigator: Sendable, Equatable {
         homeGames.indices.contains(railIndex) ? homeGames[railIndex] : nil
     }
 
-    /// The Library's focus as one number: Steam is -2 and Steam (Mac) -1, above every game.
+    /// The Library's focus as one number: Steam is -3, Steam (Mac) -2 and the installer cover -1,
+    /// above every game.
     private var libraryPosition: Int {
-        libraryStore.map(Self.position(of:)) ?? libraryIndex
+        if libraryAddFocused { return Self.addPosition }
+        return libraryStore.map(Self.position(of:)) ?? libraryIndex
     }
 
     private static func position(of store: SteamStore) -> Int {
-        store == .windows ? -2 : -1
+        store == .windows ? -3 : -2
     }
+
+    private static let addPosition = -1
 
     /// Remembers which way focus went, only when it actually moved.
     private mutating func note(from old: Int, to new: Int) {
@@ -252,10 +278,12 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case .menu: [.home, .library, .quit]
         case .antiCheat: [.playAnyway, .cancel]
         case .opening: [.back]
-        case .openFailed(let id): macApps.contains(id) ? [.back] : [.openSteam, .back]
+        case .openFailed(let id): macApps.contains(id) || windowsGames.contains(id) ? [.back] : [.openSteam, .back]
         case .foreignSteam: [.restartSteam, .playAnyway]
         case .closeSteamWhileDownloading: [.closeAnyway, .cancel]
         case .storeOptions: [.openSteam, .closeSteam]
+        case .addGame(let installers): installers.indices.map(DialogOption.installer) + [.chooseFile, .cancel]
+        case .confirmUninstall: [.uninstall, .cancel]
         }
     }
 
@@ -278,6 +306,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     private mutating func openLibrary() {
         libraryIndex = focusedItemID.flatMap { library.firstIndex(of: $0) } ?? 0
         libraryStore = library.isEmpty ? .windows : nil
+        libraryAddFocused = false
         page = nil
         screen = .library
         lastDirection = 0
@@ -325,6 +354,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         let before = libraryPosition
         defer { note(from: before, to: libraryPosition) }
         if let store = libraryStore { return handleStore(store, action) }
+        if libraryAddFocused { return handleAddTile(action) }
         guard !library.isEmpty else { return nil }
         let column = libraryIndex % libraryColumns
         switch action {
@@ -358,7 +388,15 @@ public struct ConsoleNavigator: Sendable, Equatable {
             libraryStore = nil
             libraryIndex = 0
         case (.windows, .right):
-            if macSteamInstalled { libraryStore = .mac }
+            if macSteamInstalled {
+                libraryStore = .mac
+            } else {
+                libraryStore = nil
+                libraryAddFocused = true
+            }
+        case (.mac, .right):
+            libraryStore = nil
+            libraryAddFocused = true
         case (.mac, .left):
             libraryStore = .windows
         case (.windows, .confirm):
@@ -369,6 +407,23 @@ public struct ConsoleNavigator: Sendable, Equatable {
             if steamInstalled { present(.storeOptions(.windows)) }
         case (.mac, .options):
             present(.storeOptions(.mac))
+        default: break
+        }
+        return nil
+    }
+
+    /// The installer cover: back to the Steam beside it, down to the first game, or look for installers.
+    private mutating func handleAddTile(_ action: ConsoleAction) -> ConsoleCommand? {
+        switch action {
+        case .left:
+            libraryAddFocused = false
+            libraryStore = macSteamInstalled ? .mac : .windows
+        case .down:
+            guard !library.isEmpty else { return nil }
+            libraryAddFocused = false
+            libraryIndex = 0
+        case .confirm:
+            return .addGame
         default: break
         }
         return nil
@@ -389,6 +444,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
             case .favorite: .toggleFavorite(id)
             case .files: .revealFiles(id)
             case .switchCopy: .switchCopy(id)
+            case .uninstall where windowsGames.contains(id):
+                askToUninstall(id)
             case .uninstall: .uninstall(id)
             case .hide: .toggleHidden(id)
             }
@@ -437,8 +494,17 @@ public struct ConsoleNavigator: Sendable, Equatable {
         return nil
     }
 
+    /// Shows the confirmation; nothing to do until the owner answers.
+    private mutating func askToUninstall(_ id: String) -> ConsoleCommand? {
+        present(.confirmUninstall(itemID: id))
+        return nil
+    }
+
     private func command(for option: DialogOption, in kind: DialogKind) -> ConsoleCommand? {
         switch (option, kind) {
+        case (.installer(let i), .addGame(let installers)) where installers.indices.contains(i): .install(installers[i].url)
+        case (.chooseFile, _): .chooseInstallerFile
+        case (.uninstall, .confirmUninstall(let id)): .uninstall(id)
         case (.openSteam, .storeOptions(.mac)): .openMacSteam
         case (.closeSteam, .storeOptions(.mac)): .closeMacSteam
         case (.openSteam, .openFailed(let id)) where macGames.contains(id): .openMacSteam

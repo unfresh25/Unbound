@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the controller or keyboard asked for, independent of the device.
 public enum ConsoleAction: Sendable, Equatable {
     case up, down, left, right
@@ -69,6 +71,10 @@ public enum DialogKind: Sendable, Equatable {
     case closeSteamWhileDownloading
     /// A Steam's small menu, from its cover in the Library.
     case storeOptions(SteamStore)
+    /// The installers found in Downloads, to pick one to install.
+    case addGame([InstallerFile])
+    /// Uninstalling a Windows game deletes it with its saved games: asked first.
+    case confirmUninstall(itemID: String)
 }
 
 public enum DialogOption: Sendable, Equatable {
@@ -76,6 +82,10 @@ public enum DialogOption: Sendable, Equatable {
     case openSteam, closeSteam, quit
     case playAnyway, cancel, back
     case restartSteam, closeAnyway
+    /// An installer of the `addGame` panel, by its place in the list.
+    case installer(Int)
+    case chooseFile
+    case uninstall
 }
 
 public struct Dialog: Sendable, Equatable {
@@ -110,4 +120,9 @@ public enum ConsoleCommand: Sendable, Equatable {
     case switchCopy(String)
     case quit
     case dismissOpening
+    /// Look for installers to offer.
+    case addGame
+    case install(URL)
+    /// Pick an installer with macOS's file panel.
+    case chooseInstallerFile
 }

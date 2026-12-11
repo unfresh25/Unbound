@@ -878,7 +878,9 @@ import Testing
         var nav = navigator()
         openLibrary(&nav); nav.focusStore()
         _ = nav.handle(.right)
-        #expect(nav.libraryStore == .windows)
+        // Right of Steam is the installer cover, not Steam (Mac).
+        #expect(nav.libraryStore == nil)
+        #expect(nav.libraryAddFocused)
     }
 
     @Test func macStoreOptionsOpenAndCloseMacSteam() {
