@@ -18,6 +18,20 @@ public enum GameDetector {
         }
     }
 
+    /// A Windows game Unbound installed: a process of its bottle started from the game's folder
+    /// (`folder` is relative to `drive_c`). Wine shows the path as `C:\…`, `Z:\…` or the Mac path,
+    /// so only the end of it is compared. Crash reporters don't count.
+    public static func isRunning(gameFolder folder: String, prefix: URL, in processes: [ProcessSnapshot]) -> Bool {
+        let parts = folder.lowercased().split(separator: "/").joined(separator: "\\")
+        let needles = ["\\" + parts + "\\", "/" + parts.replacingOccurrences(of: "\\", with: "/") + "/"]
+        return processes.contains { p in
+            guard belongs(p, to: prefix), let first = p.arguments.first?.lowercased(),
+                  needles.contains(where: first.contains) else { return false }
+            let name = first.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? first
+            return !crashReporterParts.contains { name.contains($0) }
+        }
+    }
+
     /// A native Mac game: a process outside Wine whose executable lives in the game's folder.
     /// Mac Steam itself lives elsewhere, so it never counts.
     public static func isRunningNatively(installDir: URL, in processes: [ProcessSnapshot]) -> Bool {
@@ -29,9 +43,11 @@ public enum GameDetector {
     public static func isAppRunning(_ app: URL, in processes: [ProcessSnapshot]) -> Bool {
         nativeExecutables(in: app, processes).contains { path in
             let name = (path as NSString).lastPathComponent
-            return !["crashhandler", "crashpad", "crashreport"].contains { name.contains($0) }
+            return !crashReporterParts.contains { name.contains($0) }
         }
     }
+
+    private static let crashReporterParts = ["crashhandler", "crashpad", "crashreport"]
 
     /// Lowercased executable paths under `folder`, outside Wine.
     private static func nativeExecutables(in folder: URL, _ processes: [ProcessSnapshot]) -> [String] {

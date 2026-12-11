@@ -190,3 +190,31 @@ struct RealProcessListerTests {
         #expect(SystemProcessLister.startTime(of: -1) == nil)
     }
 }
+
+extension GameDetectorTests {
+    // MARK: - Windows games Unbound installed
+
+    @Test(arguments: [
+        #"C:\Games\The Last Spell\The Last Spell.exe"#,
+        #"Z:\Users\u\Library\Application Support\Unbound\Bottles\b1\drive_c\Games\The Last Spell\The Last Spell.exe"#,
+        "/Users/u/Library/Application Support/Unbound/Bottles/b1/drive_c/Games/The Last Spell/The Last Spell.exe",
+        #"c:\games\the last spell\bin\game.exe"#,
+    ])
+    func aWindowsGameRunsFromItsFolder(_ exe: String) {
+        let snap = [process([exe], prefix: prefix.path)]
+        #expect(GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix, in: snap))
+    }
+
+    @Test func aWindowsGameCountsOnlyInItsBottleAndFolder() {
+        let exe = #"C:\Games\The Last Spell\The Last Spell.exe"#
+        #expect(!GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix, in: [process([exe], prefix: crossover)]))
+        #expect(!GameDetector.isRunning(gameFolder: "Games/The Last", prefix: prefix, in: [process([exe], prefix: prefix.path)]))
+        #expect(!GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix,
+                                        in: [process([#"C:\windows\system32\services.exe"#], prefix: prefix.path)]))
+    }
+
+    @Test func aWindowsGamesCrashReporterDoesNotCount() {
+        let snap = [process([#"C:\Games\The Last Spell\UnityCrashHandler64.exe"#, "--attach"], prefix: prefix.path)]
+        #expect(!GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix, in: snap))
+    }
+}
