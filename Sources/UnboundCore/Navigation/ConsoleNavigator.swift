@@ -155,11 +155,11 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     public mutating func handle(_ action: ConsoleAction) -> ConsoleCommand? {
         if dialog != nil { return handleDialog(action) }
-        if page != nil { return handlePage(action) }
         if action == .menu {
             present(.menu)
             return nil
         }
+        if page != nil { return handlePage(action) }
         switch screen {
         case .home: return handleHome(action)
         case .library: return handleLibrary(action)
@@ -212,6 +212,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
     /// Opens the Library on the game focused now, if it is there.
     private mutating func openLibrary() {
         libraryIndex = focusedItemID.flatMap { library.firstIndex(of: $0) } ?? 0
+        page = nil
         screen = .library
     }
 

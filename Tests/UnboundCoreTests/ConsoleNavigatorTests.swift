@@ -392,6 +392,33 @@ import Testing
         return nav
     }
 
+    @Test func menuOpensFromPageAndBackReturnsToPage() {
+        var nav = pageNavigator(unlocked: [true, false])
+        press(&nav, .nextSection, .right)
+        let before = nav.page
+        press(&nav, .menu)
+        #expect(nav.dialog?.kind == .menu)
+        #expect(nav.page == before)
+        press(&nav, .back)
+        #expect(nav.dialog == nil)
+        #expect(nav.page == before)
+    }
+
+    @Test func libraryFromPageMenuClosesPage() {
+        var nav = pageNavigator()
+        press(&nav, .menu)
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.page == nil)
+        #expect(nav.screen == .library)
+        #expect(nav.focusedItemID == "a")
+    }
+
+    @Test func steamOptionsFromPageMenuBehaveAsFromHome() {
+        var nav = pageNavigator()
+        #expect(press(&nav, .menu, .down, .confirm) == .openSteam)
+        #expect(nav.page != nil)
+    }
+
     @Test func pageOpensOnPlayButtonInPlayTab() {
         var nav = navigator()
         press(&nav, .right, .options)

@@ -64,7 +64,7 @@ private struct IdleTrailer: View {
     @State private var ready = false
 
     var body: some View {
-        TrailerView(url: url, onReady: { ready = true }, onEnd: { model.trailerEnded(url) })
+        TrailerView(url: url, onReady: { ready = true }, onEnd: { failed in model.trailerEnded(url, failed: failed) })
             .opacity(ready ? 1 : 0)
             .animation(.easeOut(duration: reduceMotion ? 0.2 : 0.4), value: ready)
     }

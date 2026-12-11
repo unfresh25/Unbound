@@ -53,6 +53,8 @@ final class ConsoleModel {
     @ObservationIgnored private var storeTask: Task<Void, Never>?
     /// Games already asked for since launch: one that failed waits for the next launch.
     @ObservationIgnored private var storeRequested: Set<Int> = []
+    /// Trailers that failed to play this session; they count as no trailer.
+    @ObservationIgnored private var failedTrailers: Set<URL> = []
     @ObservationIgnored private var achievementsTask: Task<Void, Never>?
     /// The page whose achievements `pageAchievements` holds (or is reading).
     @ObservationIgnored private var achievementsItemID: String?
@@ -292,8 +294,10 @@ final class ConsoleModel {
     }
 
     /// The trailer finished or couldn't play; the art comes back and the count starts again.
-    func trailerEnded(_ url: URL) {
+    /// One that failed is not tried again until the app restarts.
+    func trailerEnded(_ url: URL, failed: Bool) {
         guard trailerURL == url else { return }
+        if failed { failedTrailers.insert(url) }
         idle.trailerEnded(at: .now)
         trailerURL = nil
     }
@@ -338,7 +342,8 @@ final class ConsoleModel {
         guard navigator.screen == .home, navigator.page == nil, navigator.dialog == nil,
               let item = focusedItem, NSApp.isActive, !tracker.isWatching,
               !isInstallingSteam, !isQuitting else { return nil }
-        return storeInfo[item.appID]?.trailer
+        guard let trailer = storeInfo[item.appID]?.trailer, !failedTrailers.contains(trailer) else { return nil }
+        return trailer
     }
 
     // MARK: - Achievements
@@ -354,7 +359,9 @@ final class ConsoleModel {
     }
 
     /// Off the main thread; the result only lands if that game's page is still open.
-    private func readAchievements(itemID: String) {
+    /// `keepingOnFailure`: an unreadable result leaves the list the page already has (Steam may
+    /// still be writing the file); with `retry` it asks once more 5 s later.
+    private func readAchievements(itemID: String, keepingOnFailure: Bool = false, retry: Bool = false) {
         guard let steam, let item = item(itemID) else { return }
         let appID = item.appID, owner = owner
         let languages = storeLanguage == "spanish" ? ["spanish", "latam"] : ["english"]
@@ -362,6 +369,13 @@ final class ConsoleModel {
         achievementsTask = Task {
             let list = await Self.achievements(in: steam, appID: appID, owner: owner, languages: languages)
             guard !Task.isCancelled, achievementsItemID == itemID else { return }
+            if list == nil, keepingOnFailure, pageAchievements != nil {
+                guard retry else { return }
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard !Task.isCancelled, achievementsItemID == itemID else { return }
+                readAchievements(itemID: itemID, keepingOnFailure: true)
+                return
+            }
             pageAchievements = list
             navigator.setPageAchievements(itemID: itemID, unlocked: list?.map(\.isUnlocked))
         }
@@ -499,9 +513,8 @@ final class ConsoleModel {
             Task {
                 try? await Task.sleep(for: .seconds(5))
                 reloadLibrary()
-                if navigator.page?.itemID == session.itemID {
-                    readAchievements(itemID: session.itemID)
-                }
+                guard navigator.page?.itemID == session.itemID else { return }
+                readAchievements(itemID: session.itemID, keepingOnFailure: true, retry: true)
             }
         case .timedOut(let id):
             navigator.present(.openFailed(itemID: id))

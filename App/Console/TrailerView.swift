@@ -3,12 +3,12 @@ import AVFoundation
 import SwiftUI
 
 /// Plays a game's store trailer once, muted, filling its frame. `onReady` fires when the first
-/// frame can be shown; `onEnd` fires once, when the video finishes or can't be played (an expired
-/// link, no network, nothing to show within a few seconds, or stuck waiting for data).
+/// frame can be shown; `onEnd(failed:)` fires once, when the video finishes (`false`) or can't be played
+/// (`true`: an expired link, no network, nothing to show within a few seconds, or stuck waiting for data).
 struct TrailerView: NSViewRepresentable {
     let url: URL
     let onReady: () -> Void
-    let onEnd: () -> Void
+    let onEnd: (_ failed: Bool) -> Void
 
     func makeNSView(context: Context) -> TrailerPlayerView {
         let view = TrailerPlayerView()
@@ -39,7 +39,7 @@ final class TrailerPlayerView: NSView {
     private static let stallTimeout: Duration = .seconds(4)
 
     var onReady: () -> Void = {}
-    var onEnd: () -> Void = {}
+    var onEnd: (_ failed: Bool) -> Void = { _ in }
     private(set) var url: URL?
 
     private let player = AVPlayer()
@@ -88,16 +88,16 @@ final class TrailerPlayerView: NSView {
         }
         statusObservation = item.observe(\.status, options: [.new]) { @Sendable [weak self] item, _ in
             guard item.status == .failed else { return }
-            Task { @MainActor in self?.finish() }
+            Task { @MainActor in self?.finish(failed: true) }
         }
         playbackObservation = player.observe(\.timeControlStatus, options: [.new]) { @Sendable [weak self] player, _ in
             let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             Task { @MainActor in self?.playbackChanged(waiting: waiting) }
         }
         let center = NotificationCenter.default
-        for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification] {
+        for (name, failed) in [(AVPlayerItem.didPlayToEndTimeNotification, false), (AVPlayerItem.failedToPlayToEndTimeNotification, true)] {
             observers.append(center.addObserver(forName: name, object: item, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.finish() }
+                MainActor.assumeIsolated { self?.finish(failed: failed) }
             })
         }
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -110,7 +110,7 @@ final class TrailerPlayerView: NSView {
         timeout = Task { [weak self] in
             do { try await Task.sleep(for: Self.readyTimeout) } catch { return }
             guard let self, !self.isReady else { return }
-            self.finish()
+            self.finish(failed: true)
         }
 
         player.replaceCurrentItem(with: item)
@@ -159,15 +159,15 @@ final class TrailerPlayerView: NSView {
         guard stallTimeout == nil else { return }
         stallTimeout = Task { [weak self] in
             do { try await Task.sleep(for: Self.stallTimeout) } catch { return }
-            self?.finish()
+            self?.finish(failed: true)
         }
     }
 
     /// The end and every failure land here, once.
-    private func finish() {
+    private func finish(failed: Bool) {
         guard !ended else { return }
         ended = true
         stop()
-        onEnd()
+        onEnd(failed)
     }
 }

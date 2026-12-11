@@ -40,11 +40,12 @@ struct HintBar: View {
         }
         if let page = nav.page {
             let back = Hint(action: .back, label: "Volver")
+            let menu = Hint(action: .menu, label: "Menú")
             switch page.focus {
-            case .playButton: return [back, Hint(action: .confirm, label: "Jugar")]
-            case .filter: return [back, Hint(action: .confirm, label: "Filtrar")]
-            case .option: return [back, Hint(action: .confirm, label: "Elegir")]
-            case .achievement: return [back]
+            case .playButton: return [back, menu, Hint(action: .confirm, label: "Jugar")]
+            case .filter: return [back, menu, Hint(action: .confirm, label: "Filtrar")]
+            case .option: return [back, menu, Hint(action: .confirm, label: "Elegir")]
+            case .achievement: return [back, menu]
             }
         }
         let menu = Hint(action: .menu, label: "Menú")
