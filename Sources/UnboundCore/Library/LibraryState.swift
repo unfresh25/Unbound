@@ -30,7 +30,8 @@ public struct LibraryState: Codable, Sendable, Equatable {
     public var preferWindows: Set<Int> = []
     /// Games the owner took out of Home.
     public var hidden: Set<String> = []
-    /// What Mac apps were played in sessions already dropped from `sessions`: nobody else keeps it.
+    /// What Mac apps and Windows games from outside Steam were played in sessions already dropped
+    /// from `sessions`: nobody else keeps it.
     public private(set) var pastPlay: [String: PastPlay] = [:]
 
     public init() {}
@@ -73,7 +74,7 @@ public struct LibraryState: Codable, Sendable, Equatable {
         if sessions.count > Self.maxSessions {
             sessions.sort { $0.start < $1.start }
             let dropped = sessions.prefix(sessions.count - Self.maxSessions)
-            for old in dropped where LibraryItem.isMacApp(old.itemID) {
+            for old in dropped where LibraryItem.isTrackedByUnbound(old.itemID) {
                 var past = pastPlay[old.itemID] ?? PastPlay(seconds: 0, lastStart: old.start)
                 past.seconds += old.end.timeIntervalSince(old.start)
                 past.lastStart = max(past.lastStart, old.start)

@@ -5,6 +5,9 @@ public enum GameOrigin: Sendable, Equatable {
     case steam(appID: Int, store: SteamStore)
     /// An app in the Mac's Applications folders.
     case macApp(bundleID: String)
+    /// A Windows game Unbound installed into a bottle of its own. `artAppID` is the same game
+    /// in the Steam store, for its artwork, genres and trailer.
+    case windows(bottleID: String, isGOG: Bool, artAppID: Int?)
 }
 
 /// A game in Unbound's library, as the console shows it.
@@ -42,30 +45,64 @@ public struct LibraryItem: Sendable, Equatable, Identifiable {
                   isFavorite: isFavorite, hasAntiCheat: hasAntiCheat)
     }
 
-    /// The game's number in Steam; nil for a Mac app.
+    /// The game's number in Steam; nil for a game from outside Steam.
     public var appID: Int? {
         if case .steam(let appID, _) = origin { appID } else { nil }
     }
 
-    /// The Steam it comes from; nil for a Mac app.
+    /// The Steam it comes from; nil for a game from outside Steam.
     public var store: SteamStore? {
         if case .steam(_, let store) = origin { store } else { nil }
     }
 
     /// Runs natively, outside Wine.
-    public var isMac: Bool { store != .windows }
+    public var isMac: Bool {
+        switch origin {
+        case .steam(_, let store): store == .mac
+        case .macApp: true
+        case .windows: false
+        }
+    }
+
+    /// An app from the Mac's Applications folders.
+    public var isMacApp: Bool {
+        if case .macApp = origin { true } else { false }
+    }
+
+    /// A Windows game Unbound installed.
+    public var isWindowsGame: Bool {
+        if case .windows = origin { true } else { false }
+    }
+
+    /// Its number in the Steam store, for artwork, genres and trailer: its own, or the one found
+    /// for a Windows game from elsewhere.
+    public var storeAppID: Int? {
+        switch origin {
+        case .steam(let appID, _): appID
+        case .macApp: nil
+        case .windows(_, _, let artAppID): artAppID
+        }
+    }
 
     /// What its artwork is filed under. The two copies of a Steam game share it.
     public var artKey: String {
         switch origin {
         case .steam(let appID, _): "\(appID)"
         case .macApp(let bundleID): bundleID
+        case .windows(let bottleID, _, let artAppID): artAppID.map { "\($0)" } ?? bottleID
         }
     }
 
     private static let macAppPrefix = "mac-app:"
     public static func macAppID(_ bundleID: String) -> String { macAppPrefix + bundleID }
-    static func isMacApp(_ id: String) -> Bool { id.hasPrefix(macAppPrefix) }
+
+    private static let windowsGamePrefix = "windows-game:"
+    public static func windowsGameID(_ bottleID: String) -> String { windowsGamePrefix + bottleID }
+
+    /// Games only Unbound keeps the playtime of: nobody else remembers their old sessions.
+    static func isTrackedByUnbound(_ id: String) -> Bool {
+        id.hasPrefix(macAppPrefix) || id.hasPrefix(windowsGamePrefix)
+    }
 
     public static func steamWindowsID(_ appID: Int) -> String { "steam-win:\(appID)" }
     public static func steamMacID(_ appID: Int) -> String { "steam-mac:\(appID)" }
@@ -117,15 +154,36 @@ public enum Library {
     public static func compose(macApps: [MacApp], sizes: [String: Int64], state: LibraryState) -> [LibraryItem] {
         macApps.map { app in
             let id = LibraryItem.macAppID(app.bundleID)
-            let sessions = state.sessions.filter { $0.itemID == id }
-            let past = state.pastPlay[id]
-            let seconds = sessions.reduce(past?.seconds ?? 0) { $0 + $1.end.timeIntervalSince($1.start) }
+            let (minutes, lastPlayed) = unboundPlay(id, state: state)
             return LibraryItem(id: id, origin: .macApp(bundleID: app.bundleID), name: app.name, installDir: app.url,
-                               sizeOnDisk: sizes[id] ?? 0,
-                               lastPlayed: (sessions.map(\.start) + [past?.lastStart].compactMap { $0 }).max(),
-                               playtimeMinutes: sessions.isEmpty && past == nil ? nil : Int(seconds / 60),
+                               sizeOnDisk: sizes[id] ?? 0, lastPlayed: lastPlayed, playtimeMinutes: minutes,
                                isFavorite: state.favorites.contains(id), isHidden: state.hidden.contains(id))
         }
+    }
+
+    /// The Windows games Unbound installed. Like Mac apps, only Unbound knows how long they were played.
+    public static func compose(windowsGames: [InstalledGame], paths: AppPaths, sizes: [String: Int64],
+                               state: LibraryState) -> [LibraryItem] {
+        let store = WindowsGameStore(paths: paths)
+        return windowsGames.map { installed in
+            let id = LibraryItem.windowsGameID(installed.bottleID)
+            let game = installed.game
+            let (minutes, lastPlayed) = unboundPlay(id, state: state)
+            return LibraryItem(id: id, origin: .windows(bottleID: installed.bottleID, isGOG: game.gogID != nil,
+                                                         artAppID: game.steamAppID),
+                               name: game.name, installDir: store.driveC(installed.bottleID).appending(path: game.folder),
+                               sizeOnDisk: sizes[id] ?? 0, lastPlayed: lastPlayed, playtimeMinutes: minutes,
+                               isFavorite: state.favorites.contains(id))
+        }
+    }
+
+    /// Playtime and last play of a game only Unbound watches: its sessions plus what was dropped from them.
+    private static func unboundPlay(_ id: String, state: LibraryState) -> (minutes: Int?, lastPlayed: Date?) {
+        let sessions = state.sessions.filter { $0.itemID == id }
+        let past = state.pastPlay[id]
+        let seconds = sessions.reduce(past?.seconds ?? 0) { $0 + $1.end.timeIntervalSince($1.start) }
+        return (sessions.isEmpty && past == nil ? nil : Int(seconds / 60),
+                (sessions.map(\.start) + [past?.lastStart].compactMap { $0 }).max())
     }
 
     /// One entry per game: the Mac copy wins unless the owner chose to play the Windows one.
@@ -190,7 +248,7 @@ extension Library {
         var members: [String: [String]] = [:]
         for item in ordered {
             var seen = Set<String>()
-            for genre in item.appID.flatMap({ genres[$0] }) ?? [] where seen.insert(genre.id).inserted {
+            for genre in item.storeAppID.flatMap({ genres[$0] }) ?? [] where seen.insert(genre.id).inserted {
                 if names[genre.id] == nil { names[genre.id] = genre }
                 members[genre.id, default: []].append(item.id)
             }
