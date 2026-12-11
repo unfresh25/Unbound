@@ -190,4 +190,60 @@ extension SteamLibraryReaderTests {
         let other = Bottle(id: "other", name: "Juegos", createdAt: .now)
         #expect(SteamWindowsInstall.unfinished(in: [done.bottle, half.bottle, other], paths: paths).map(\.id) == ["half"])
     }
+
+    // MARK: - Mac Steam
+
+    @Test func readsMacLibraryWithAbsolutePaths() throws {
+        let mac = try FakeMacSteam()
+        let other = try Fixtures.tempDir().appending(path: "Juegos Ñ/SteamLibrary/steamapps")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try mac.writeLibraryFolders([mac.root.path, other.deletingLastPathComponent().path])
+        try mac.addGame(367520, name: "Hollow Knight")
+        try mac.addGame(1030300, name: "Hollow Knight Silksong", steamapps: other)
+        let reader = SteamLibraryReader(mac: mac.install)
+        let games = reader.installedGames()
+        #expect(Set(games.map(\.appID)) == [367520, 1030300])
+        #expect(reader.libraryFolders().count == 2)
+        #expect(games.allSatisfy { !$0.hasAntiCheat })
+    }
+
+    @Test func macRootWithoutLibraryFoldersStillReadsItself() throws {
+        let mac = try FakeMacSteam()   // no libraryfolders.vdf written
+        try mac.addGame(367520, name: "Hollow Knight")
+        let reader = SteamLibraryReader(mac: mac.install)
+        #expect(reader.libraryFolders() == [mac.root])
+        #expect(reader.installedGames().map(\.appID) == [367520])
+    }
+
+    @Test func macIgnoresRelativeAndWindowsPaths() throws {
+        let mac = try FakeMacSteam()
+        try mac.writeLibraryFolders([mac.root.path, #"D:\SteamLibrary"#, "relative/lib"])
+        #expect(SteamLibraryReader(mac: mac.install).libraryFolders() == [mac.root])
+    }
+
+    @Test func macPlaytimeComesFromItsRoot() throws {
+        let mac = try FakeMacSteam()
+        try mac.addGame(367520, name: "Hollow Knight")
+        try mac.writeLocalConfig(playtimes: [367520: 1234])
+        let reader = SteamLibraryReader(mac: mac.install)
+        #expect(reader.playtimes(owner: FakeSteamBottle.owner) == [367520: 1234])
+        #expect(reader.steamappsFolders() == [mac.root.appending(path: "steamapps")])
+    }
+
+    @Test func macAntiCheatFoldersAreIgnored() throws {
+        let mac = try FakeMacSteam()
+        let dir = try mac.addGame(367520, name: "Hollow Knight")
+        try FileManager.default.createDirectory(at: dir.appending(path: "EasyAntiCheat"), withIntermediateDirectories: true)
+        #expect(SteamLibraryReader(mac: mac.install).installedGames().first?.hasAntiCheat == false)
+    }
+
+    @Test func locatesMacSteamOnlyWithAppAndSteamapps() throws {
+        let mac = try FakeMacSteam()
+        #expect(SteamMacInstall.locate(root: mac.root, appInstalled: true) == mac.install)
+        #expect(SteamMacInstall.locate(root: mac.root, appInstalled: false) == nil)
+        #expect(SteamMacInstall.locate(root: try Fixtures.tempDir(), appInstalled: true) == nil)
+        #expect(SteamMacInstall.defaultRoot(home: URL(filePath: "/Users/x")).path == "/Users/x/Library/Application Support/Steam")
+        #expect(SteamMacInstall.runURL(appID: 367520).absoluteString == "steam://rungameid/367520")
+        #expect(SteamMacInstall.uninstallURL(appID: 367520).absoluteString == "steam://uninstall/367520")
+    }
 }

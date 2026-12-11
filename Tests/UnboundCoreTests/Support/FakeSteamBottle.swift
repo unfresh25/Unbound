@@ -33,8 +33,26 @@ struct FakeSteamBottle {
     }
 
     func writeLibraryFolders(_ windowsPaths: [String]) throws {
+        try SteamFiles.writeLibraryFolders(windowsPaths, in: steamapps)
+    }
+
+    @discardableResult
+    func addGame(_ appID: Int, name: String, installdir: String? = nil, flags: Int = 4, lastPlayed: Int = 1_796_921_491,
+                 size: Int64 = 292_643_668, steamapps folder: URL? = nil) throws -> URL {
+        try SteamFiles.addGame(appID, name: name, installdir: installdir, flags: flags, lastPlayed: lastPlayed,
+                               size: size, steamapps: folder ?? steamapps)
+    }
+
+    func writeLocalConfig(playtimes: [Int: Int]) throws {
+        try SteamFiles.writeLocalConfig(playtimes: playtimes, root: steamRoot)
+    }
+}
+
+/// The Steam files both fakes write: library list, manifests and the owner's local config.
+enum SteamFiles {
+    static func writeLibraryFolders(_ paths: [String], in steamapps: URL) throws {
         var text = "\"libraryfolders\"\n{\n"
-        for (n, p) in windowsPaths.enumerated() {
+        for (n, p) in paths.enumerated() {
             let escaped = p.replacingOccurrences(of: "\\", with: "\\\\")
             text += "\t\"\(n)\"\n\t{\n\t\t\"path\"\t\t\"\(escaped)\"\n\t}\n"
         }
@@ -43,9 +61,8 @@ struct FakeSteamBottle {
     }
 
     @discardableResult
-    func addGame(_ appID: Int, name: String, installdir: String? = nil, flags: Int = 4, lastPlayed: Int = 1_796_921_491,
-                 size: Int64 = 292_643_668, steamapps folder: URL? = nil) throws -> URL {
-        let apps = folder ?? steamapps
+    static func addGame(_ appID: Int, name: String, installdir: String?, flags: Int, lastPlayed: Int,
+                        size: Int64, steamapps apps: URL) throws -> URL {
         let dir = installdir ?? name
         let installDir = apps.appending(path: "common").appending(path: dir)
         try FileManager.default.createDirectory(at: installDir, withIntermediateDirectories: true)
@@ -58,15 +75,15 @@ struct FakeSteamBottle {
         \t"installdir"\t\t"\(dir)"
         \t"LastPlayed"\t\t"\(lastPlayed)"
         \t"SizeOnDisk"\t\t"\(size)"
-        \t"LastOwner"\t\t"\(Self.owner)"
+        \t"LastOwner"\t\t"\(FakeSteamBottle.owner)"
         }
         """
         try Data(text.utf8).write(to: apps.appending(path: "appmanifest_\(appID).acf"))
         return installDir
     }
 
-    func writeLocalConfig(playtimes: [Int: Int]) throws {
-        let dir = steamRoot.appending(path: "userdata/\(Self.accountID)/config")
+    static func writeLocalConfig(playtimes: [Int: Int], root: URL) throws {
+        let dir = root.appending(path: "userdata/\(FakeSteamBottle.accountID)/config")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let apps = playtimes.map { "\"\($0.key)\" { \"Playtime\" \"\($0.value)\" }" }.joined(separator: "\n")
         let text = """

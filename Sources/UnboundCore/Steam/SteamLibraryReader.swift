@@ -1,6 +1,6 @@
 import Foundation
 
-/// A game from a Windows Steam `appmanifest_<appid>.acf`.
+/// A game from a Steam `appmanifest_<appid>.acf`, Windows or Mac.
 public struct SteamApp: Sendable, Equatable {
     public var appID: Int
     public var name: String
@@ -13,7 +13,8 @@ public struct SteamApp: Sendable, Equatable {
     public var hasAntiCheat: Bool
 }
 
-/// Reads what Windows Steam has installed. Broken or half-written files are skipped, never fatal.
+/// Reads what a Steam has installed, Windows Steam in a bottle or Mac Steam: both keep the same
+/// folders. Broken or half-written files are skipped, never fatal.
 public struct SteamLibraryReader: Sendable {
     /// Steam's `EAppState` bits that mean files are being fetched or written right now.
     static let busyFlags = 256 | 1024 | 524_288 | 1_048_576 | 2_097_152 | 4_194_304
@@ -28,21 +29,35 @@ public struct SteamLibraryReader: Sendable {
     static let antiCheatFolders: Set<String> = ["easyanticheat", "easyanticheat_eos", "battleye"]
     static let antiCheatFiles: Set<String> = ["easyanticheat_setup.exe", "easyanticheat_eos_setup.exe"]
 
-    public let install: SteamWindowsInstall
+    /// The Steam folder: `steamapps`, `userdata` and `appcache` live here.
+    public let root: URL
+    /// Turns a `libraryfolders.vdf` path into a folder on this Mac, or nil to skip it.
+    private let resolve: @Sendable (String) -> URL?
+    /// The anti-cheat heuristic looks for Windows tools; it means nothing for Mac games.
+    private let checksAntiCheat: Bool
 
     public init(install: SteamWindowsInstall) {
-        self.install = install
+        root = install.root
+        resolve = { install.hostURL(windowsPath: $0) }
+        checksAntiCheat = true
+    }
+
+    /// Mac Steam writes absolute Mac paths; anything else isn't a folder it uses.
+    public init(mac: SteamMacInstall) {
+        root = mac.root
+        resolve = { path in path.hasPrefix("/") ? URL(filePath: path, directoryHint: .isDirectory) : nil }
+        checksAntiCheat = false
     }
 
     public func libraryFolders() -> [URL] {
-        var folders = [install.root]
-        let file = install.root.appending(path: "steamapps/libraryfolders.vdf")
+        var folders = [root]
+        let file = root.appending(path: "steamapps/libraryfolders.vdf")
         if let text = try? String(contentsOf: file, encoding: .utf8),
            let root = try? VDF.parse(text).object("libraryfolders") {
             for entry in root.entries {
                 guard case .object(let folder) = entry.value,
                       let path = folder.string("path"),
-                      let url = install.hostURL(windowsPath: path) else { continue }
+                      let url = resolve(path) else { continue }
                 if !folders.contains(where: { $0.standardizedFileURL.path == url.standardizedFileURL.path }) {
                     folders.append(url)
                 }
@@ -55,7 +70,7 @@ public struct SteamLibraryReader: Sendable {
     public func achievements(appID: Int, owner: UInt64?, languages: [String]) -> [Achievement]? {
         guard let owner, owner >= Self.steamID64Base else { return nil }
         return AchievementReader.read(
-            statsDir: install.root.appending(path: "appcache/stats"),
+            statsDir: root.appending(path: "appcache/stats"),
             appID: appID, accountID: owner - Self.steamID64Base, languages: languages)
     }
 
@@ -128,7 +143,7 @@ public struct SteamLibraryReader: Sendable {
 
     private func localConfig(owner: UInt64?) -> URL? {
         guard let owner, owner > Self.steamID64Base else { return nil }
-        let file = install.root.appending(path: "userdata/\(owner - Self.steamID64Base)/config/localconfig.vdf")
+        let file = root.appending(path: "userdata/\(owner - Self.steamID64Base)/config/localconfig.vdf")
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 
@@ -158,7 +173,7 @@ public struct SteamLibraryReader: Sendable {
             lastPlayed: state.string("LastPlayed").flatMap { TimeInterval($0) }.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil },
             ownerSteamID64: state.string("LastOwner").flatMap { UInt64($0) },
             stateFlags: state.string("StateFlags").flatMap { Int($0) } ?? 0,
-            hasAntiCheat: Self.hasAntiCheat(in: installDir)
+            hasAntiCheat: checksAntiCheat && Self.hasAntiCheat(in: installDir)
         )
     }
 
