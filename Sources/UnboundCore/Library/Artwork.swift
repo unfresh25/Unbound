@@ -58,7 +58,8 @@ enum MacAppArtwork {
     }
 }
 
-/// Finds a game's artwork: Steam's own cache first, then Unbound's cache, then Steam's CDN
+/// Finds a game's artwork: the owner's own image first (`custom/<app id or bundle id>/capsule.png`
+/// or `hero.png`, also `.jpg`, in the artwork folder), then Steam's own cache, then Unbound's cache, then Steam's CDN
 /// (or, for a Mac app, its maker's public art).
 public struct ArtworkResolver: Sendable {
     static let cdn = URL(string: "https://cdn.cloudflare.steamstatic.com/steam/apps")!
@@ -78,21 +79,29 @@ public struct ArtworkResolver: Sendable {
 
     /// Only files already on disk; never touches the network.
     public func local(_ kind: ArtworkKind, appID: Int) -> URL? {
-        steamCache(kind, appID: appID) ?? ownCache(kind, key: "\(appID)")
+        own(kind, key: "\(appID)") ?? steamCache(kind, appID: appID) ?? ownCache(kind, key: "\(appID)")
     }
 
     public func resolve(_ kind: ArtworkKind, appID: Int) async -> URL? {
-        if let url = steamCache(kind, appID: appID) { return url }
+        if let url = own(kind, key: "\(appID)") ?? steamCache(kind, appID: appID) { return url }
         return await cached(kind, key: "\(appID)", from: Self.cdn.appending(path: "\(appID)").appending(path: kind.cdnName))
     }
 
     /// A Mac app's art; nil (without asking anyone) when none is known for it.
     public func resolve(_ kind: ArtworkKind, bundleID: String) async -> URL? {
+        if let file = own(kind, key: bundleID) { return file }
         guard let url = MacAppArtwork.url(kind, bundleID: bundleID) else { return nil }
         return await cached(kind, key: bundleID, from: url)
     }
 
-    /// Unbound's own copy, downloaded the first time; one the server doesn't have waits a week.
+    /// The image the owner put there for this game, by its `artKey`.
+    public func own(_ kind: ArtworkKind, key: String) -> URL? {
+        let dir = cacheDir.appending(path: "custom").appending(path: key)
+        return ["png", "jpg", "jpeg"].lazy.map { dir.appending(path: "\(kind.rawValue).\($0)") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Unbound's copy, downloaded the first time; one the server doesn't have waits a week.
     private func cached(_ kind: ArtworkKind, key: String, from url: URL) async -> URL? {
         if let file = ownCache(kind, key: key) { return file }
         let dir = cacheDir.appending(path: key)

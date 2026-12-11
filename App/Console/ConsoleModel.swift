@@ -11,6 +11,8 @@ typealias LibraryItem = UnboundCore::LibraryItem
 @Observable
 final class ConsoleModel {
     private(set) var items: [LibraryItem] = []
+    /// Games whose cover is the owner's own image, which carries the name already.
+    private(set) var ownCovers: Set<String> = []
     private(set) var navigator = ConsoleNavigator()
     /// False until the first look for Steam and its games ends, so Home doesn't say "no games" while it looks.
     private(set) var libraryLoaded = false
@@ -172,6 +174,7 @@ final class ConsoleModel {
         let apps = Library.compose(macApps: MacAppGames.scanner.games(), sizes: appSizes, state: state)
         items = merged.items + apps
         withOtherCopy = merged.withOtherCopy
+        ownCovers = Set(items.filter { artworkResolver.own(.capsule, key: $0.artKey) != nil }.map(\.id))
         let appIDs = items.compactMap(\.appID)
         storeInfo = storeService.cached(appIDs)
         updateNavigator()

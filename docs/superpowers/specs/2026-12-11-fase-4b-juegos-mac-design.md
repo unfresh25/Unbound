@@ -72,6 +72,7 @@ Las de la 4a: Swift 6, macOS 15, núcleo en `UnboundCore` con Swift Testing, ico
 ### Portada
 - Para cualquier app: portada generada con su icono grande, el nombre y un degradado del color dominante del icono. El mismo color llena el fondo de Inicio y de la página. *(Es lo que el diseño general preveía para los juegos manuales.)*
 - Para *League of Legends*: imágenes oficiales públicas de Riot (Data Dragon), vertical para la portada y apaisada para el fondo. Se descargan y se guardan como las de Steam, no van dentro de Unbound. Sin conexión se usa la portada generada. *(Mi decisión: una tabla pequeña de identificador → imágenes, hoy con una sola entrada.)*
+- **Imágenes propias** *(añadido el 2026-12-11, a petición del dueño)*: si existe `Artwork/custom/<identificador o número de Steam>/capsule.png` o `hero.png` (también `.jpg`) en la carpeta de datos de Unbound, esa imagen gana a cualquier otra. Portada 600 × 900, fondo 3840 × 2160. Sobre una portada propia no se escribe el nombre, y la marca "Mac" va abajo a la izquierda para no tapar el logo. Son del Mac de cada uno: no van en el repositorio.
 - El README añade el aviso que pide Riot a los proyectos de fans: Unbound no está respaldado por Riot Games.
 
 ### Abrir y vigilar

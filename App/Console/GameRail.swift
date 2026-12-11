@@ -201,12 +201,16 @@ private struct SecondaryClickCatcher: NSViewRepresentable {
 }
 
 /// A vertical cover, or one made from the name over the background's colour when Steam has none.
-/// A Mac app's shows its icon, or its maker's art, always with the name: neither carries it.
+/// A Mac app's shows its icon, or its maker's art, with the name over it: neither carries it.
+/// The owner's own cover carries its name, usually on top, so the mark goes to the bottom there.
 /// A hidden game's is dimmed.
 struct GameCover: View {
     let item: LibraryItem
 
+    @Environment(ConsoleModel.self) private var model
+
     var body: some View {
+        let isOwn = model.ownCovers.contains(item.id)
         // An overlay on a flexible clear view: art of other proportions is cropped to the cover
         // instead of stretching the layout, which would cut the mark and the name.
         Color.clear
@@ -222,7 +226,7 @@ struct GameCover: View {
             }
             .clipped()
             .overlay {
-                if item.store == nil {
+                if item.store == nil, !isOwn {
                     name.background(alignment: .bottom) {
                         LinearGradient(colors: [.black.opacity(0.8), .clear], startPoint: .bottom, endPoint: .center)
                     }
@@ -230,7 +234,7 @@ struct GameCover: View {
             }
             .opacity(item.isHidden ? 0.45 : 1)
             .background(Color.consoleBackground)
-            .overlay(alignment: .topLeading) {
+            .overlay(alignment: isOwn ? .bottomLeading : .topLeading) {
                 if item.isHidden {
                     CoverMark(text: "Oculto")
                 } else if item.isMac {

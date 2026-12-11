@@ -122,4 +122,33 @@ final class FakeArtworkFetcher: ArtworkFetcher, @unchecked Sendable {
         #expect(fetcher.requests.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: cacheDir.appending(path: "com.example.game").path))
     }
+
+    // MARK: - The owner's own images
+
+    func putOwn(_ relative: String) throws -> URL {
+        let file = cacheDir.appending(path: "custom").appending(path: relative)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("own".utf8).write(to: file)
+        return file
+    }
+
+    @Test func ownImagesWinOverEverything() async throws {
+        let fetcher = FakeArtworkFetcher()
+        let id = "com.riotgames.leagueoflegends"
+        let cover = try putOwn("\(id)/capsule.png")
+        let hero = try putOwn("\(id)/hero.jpg")
+        _ = try put("570_library_600x900.jpg")
+        let steam = try putOwn("570/capsule.jpeg")
+        #expect(await resolver(fetcher).resolve(.capsule, bundleID: id) == cover)
+        #expect(await resolver(fetcher).resolve(.hero, bundleID: id) == hero)
+        #expect(await resolver(fetcher).resolve(.capsule, appID: 570) == steam)
+        #expect(fetcher.requests.isEmpty)
+    }
+
+    @Test func appsWithoutKnownArtCanHaveTheirOwn() async throws {
+        let cover = try putOwn("com.example.game/capsule.png")
+        #expect(await resolver().resolve(.capsule, bundleID: "com.example.game") == cover)
+        #expect(resolver().own(.capsule, key: "com.example.game") == cover)
+        #expect(resolver().own(.hero, key: "com.example.game") == nil)
+    }
 }
