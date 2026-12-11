@@ -106,4 +106,4 @@ Comprobaciones del dueño: superadas (2026-12-11), también con mando.
 - **League of Legends al arrancar:** su cliente se cierra y vuelve a abrirse unos 30 s después, y deja vivo su proceso de informes de fallos. Unbound espera hasta 60 s sin verlo durante los 2 primeros minutos, y no cuenta los procesos de informes de fallos.
 - **Pruebas:** `swift test` pasa con 270 pruebas; el catálogo de textos coincide (0 faltan / 0 sobran).
 
-Comprobaciones del dueño: pendientes.
+Comprobaciones del dueño: superadas (2026-12-11).
