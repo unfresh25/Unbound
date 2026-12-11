@@ -26,6 +26,7 @@ struct LibraryView: View {
                 .padding(.leading, Self.gutter)
                 .accessibilityAddTraits(.isHeader)
                 .entrance(shown, order: 0)
+                .stepsAsideForPage()
 
             GeometryReader { geo in
                 let columns = Self.columns(for: geo.size.width)
@@ -80,6 +81,7 @@ struct LibraryView: View {
                     model.setLibraryColumns(columns)
                 }
             }
+            .stepsAsideForPage()
         }
         .onAppear { shown = true }
         .overlayPreferenceValue(StoreAnchorKey.self) { anchor in

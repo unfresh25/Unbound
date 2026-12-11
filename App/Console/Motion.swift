@@ -31,3 +31,25 @@ extension View {
         modifier(Entrance(shown: shown, order: order, rise: rise, gap: gap))
     }
 }
+
+/// Home's or the Library's interface while a game page is open over it: it sinks 36 points and
+/// fades, and comes back the same way when the page closes. With Reduce Motion it only fades.
+private struct BehindPage: ViewModifier {
+    @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let covered = model.navigator.page != nil
+        content
+            .offset(y: covered && !reduceMotion ? 36 : 0)
+            .opacity(covered ? 0 : 1)
+            .allowsHitTesting(!covered)
+            .animation(reduceMotion ? .easeOut(duration: 0.18) : .console(covered ? 0.24 : 0.38), value: covered)
+    }
+}
+
+extension View {
+    func stepsAsideForPage() -> some View {
+        modifier(BehindPage())
+    }
+}

@@ -1,76 +1,54 @@
 import SwiftUI
 import UnboundCore
 
-/// The game page, as in `pagina-juego.html`: a dark column on the left (64 %) with the tabs,
-/// the store, the name and the current tab; the art on the right with the achievement
-/// progress and the large "Jugar" box, the same on every tab.
+/// The game page, after the PS5 one: over the shared backdrop (the art, leaning in), the tabs,
+/// the store, the name and the current tab sit low on the left; the achievement progress and the
+/// large "Jugar" box sit low on the right. On Logros the left block moves up to make room for
+/// the list. The parts rise in one after another when the page opens.
 struct GamePageView: View {
     let item: LibraryItem
     let page: OpenPage
 
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
 
-    /// #15171C, the left column.
-    static let panelColor = Color(red: 21 / 255, green: 23 / 255, blue: 28 / 255)
     /// #FF8A80, Desinstalar.
     static let dangerColor = Color(red: 1, green: 138 / 255, blue: 128 / 255)
+    static let margin: CGFloat = 64
+    static let edge: CGFloat = 92
+    static let ctaWidth: CGFloat = 300
+    /// Below this width the Jugar box goes under the left block instead of beside it.
+    static let wideWidth: CGFloat = 1000
 
     var body: some View {
         GeometryReader { geo in
-            let leftWidth = (geo.size.width * 0.64).rounded()
-            let rightWidth = geo.size.width - leftWidth
+            let wide = geo.size.width >= Self.wideWidth
+            let listUp = page.tab == .achievements
+            let blockWidth = wide
+                ? min(640, geo.size.width - Self.margin - Self.ctaWidth - 80)
+                : geo.size.width - 2 * Self.margin
             ZStack(alignment: .topLeading) {
-                art
-                    .frame(width: rightWidth, height: geo.size.height)
-                    .offset(x: leftWidth)
-                    .transition(.opacity)
-
-                leftColumn
-                    .frame(width: leftWidth, height: geo.size.height, alignment: .topLeading)
-                    .background(Self.panelColor)
-                    .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
+                leftBlock
+                    .frame(width: max(blockWidth, 0), alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: listUp ? .topLeading : .bottomLeading)
+                    .padding(.leading, Self.margin)
+                    .padding(.top, Self.edge)
+                    .padding(.bottom, wide ? Self.edge : Self.edge + 150)
+                    .animation(reduceMotion ? .easeOut(duration: 0.18) : .console(0.46), value: listUp)
 
                 callToAction
-                    .frame(width: rightWidth - 68)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 34)
-                    .padding(.bottom, 84)
-                    .transition(.opacity)
-
-                ConsoleTopBar()
-                    .transition(.opacity)
+                    .frame(width: Self.ctaWidth)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide ? .bottomTrailing : .bottomLeading)
+                    .padding(wide ? .trailing : .leading, wide ? 40 : Self.margin)
+                    .padding(.bottom, Self.edge)
+                    .entrance(shown, order: 4, rise: 26, gap: 0.045)
             }
         }
+        .onAppear { shown = true }
     }
 
-    // MARK: - Right column
-
-    /// The hero cut at centre-right, fading into the column on its left and darker towards the bottom.
-    private var art: some View {
-        Color.clear
-            .overlay(alignment: Alignment(horizontal: .heroFocus, vertical: .center)) {
-                ArtworkImage(kind: .hero, item: item) {
-                    PaletteGradient(item: item, source: .capsule) { color in
-                        LinearGradient(colors: [color, color.darkened(0.6)], startPoint: .top, endPoint: .bottom)
-                    }
-                }
-            }
-            .clipped()
-            .overlay {
-                LinearGradient(stops: [
-                    .init(color: Self.panelColor, location: 0),
-                    .init(color: Self.panelColor.opacity(0), location: 0.18),
-                ], startPoint: .leading, endPoint: .trailing)
-            }
-            .overlay {
-                LinearGradient(stops: [
-                    .init(color: Color.consoleBackground.opacity(0.85), location: 0),
-                    .init(color: Color.consoleBackground.opacity(0), location: 0.55),
-                ], startPoint: .bottom, endPoint: .top)
-            }
-            .accessibilityHidden(true)
-    }
+    // MARK: - Right
 
     private var callToAction: some View {
         VStack(spacing: 22) {
@@ -118,15 +96,15 @@ struct GamePageView: View {
             }
             .overlay(shape.strokeBorder(Color.consoleInk, lineWidth: 2))
             .contentShape(shape)
-            .animation(.easeOut(duration: 0.12), value: focused)
+            .animation(.console(0.16), value: focused)
         }
         .buttonStyle(PressStyle(scale: 0.97))
         .accessibilityAddTraits(focused ? .isSelected : [])
     }
 
-    // MARK: - Left column
+    // MARK: - Left
 
-    private var leftColumn: some View {
+    private var leftBlock: some View {
         let tabs = model.navigator.pageTabs
         return VStack(alignment: .leading, spacing: 0) {
             GenreTabs(
@@ -134,75 +112,78 @@ struct GamePageView: View {
                 selected: tabs.firstIndex(of: page.tab) ?? 0,
                 onSelect: { model.selectPageTab(tabs[$0]) }
             )
-            .padding(.top, 64)
+            .entrance(shown, order: 0, rise: 26, gap: 0.045)
 
             HStack(spacing: 7) {
                 Image(.storeSteam)
                     .resizable()
-                    .frame(width: 15, height: 15)
+                    .frame(width: 14, height: 14)
                     .accessibilityHidden(true)
                 Text(verbatim: "Steam")
             }
             .textCase(.uppercase)
-            .font(.system(size: 12, weight: .bold))
-            .tracking(0.48)
+            .font(.system(size: 11.5, weight: .bold))
+            .tracking(0.7)
             .foregroundStyle(Color.consoleMute)
-            .padding(.top, 42)
+            .padding(.top, 26)
+            .entrance(shown, order: 1, rise: 26, gap: 0.045)
 
             Text(item.name)
-                .font(.system(size: 38, weight: .heavy))
-                .tracking(-0.76)
+                .font(.system(size: 40, weight: .heavy))
+                .tracking(-0.8)
                 .foregroundStyle(Color.consoleInk)
                 .lineLimit(2)
                 .padding(.top, 6)
-                .padding(.bottom, 30)
                 .accessibilityAddTraits(.isHeader)
+                .entrance(shown, order: 2, rise: 26, gap: 0.045)
 
+            // Each tab's body is its own view: switching tabs pushes the new one in from the
+            // side the player moved to, and its rows come in one after another.
+            ZStack(alignment: .topLeading) {
+                PageTabBody(item: item, page: page)
+                    .id(page.tab)
+                    .transition(tabTransition)
+            }
+            .padding(.top, 26)
+            .entrance(shown, order: 3, rise: 26, gap: 0.045)
+        }
+    }
+
+    /// In from the side moved to; out with a quick fade (the old body can't know the new direction).
+    private var tabTransition: AnyTransition {
+        if reduceMotion { return .opacity.animation(.easeOut(duration: 0.15)) }
+        let direction = CGFloat(model.navigator.lastDirection)
+        let insertion = AnyTransition.offset(x: 44 * direction).combined(with: .opacity).animation(.console(0.34))
+        return .asymmetric(insertion: insertion, removal: .opacity.animation(.easeOut(duration: 0.16)))
+    }
+}
+
+/// One tab of the game page: Jugar (the stats), Logros (filters and the list) or Gestionar.
+/// Recreated on every tab change, so its rows can come in one after another.
+private struct PageTabBody: View {
+    let item: LibraryItem
+    let page: OpenPage
+
+    @Environment(ConsoleModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        Group {
             switch page.tab {
-            case .play: playTab
+            case .play: GameStats(item: item)
             case .achievements: achievementsTab
             case .manage: manageTab
             }
         }
-        .padding(.leading, 64)
-        .padding(.trailing, 48)
-    }
-
-    // MARK: Jugar
-
-    private var playTab: some View {
-        let recent = model.pageAchievements?.filter(\.isUnlocked).prefix(3) ?? []
-        return VStack(alignment: .leading, spacing: 0) {
-            GameStats(item: item)
-                .padding(.bottom, 34)
-            if !recent.isEmpty {
-                sectionTitle("Últimos logros")
-                    .padding(.bottom, 14 - 9)
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(recent) { achievement in
-                        AchievementRow(achievement: achievement, item: item)
-                    }
-                }
-                .frame(maxWidth: 560 + 20, alignment: .leading)
-                // The rows keep 10 pt for a focus ring; their icons line up with the title.
-                .padding(.horizontal, -10)
-            }
-        }
-    }
-
-    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .textCase(.uppercase)
-            .font(.system(size: 10.5, weight: .bold))
-            .tracking(0.74)
-            .foregroundStyle(Color.consoleMute)
+        .onAppear { shown = true }
     }
 
     // MARK: Logros
 
     private var achievementsTab: some View {
         let all = model.pageAchievements ?? []
-        let shown = page.filter.apply(all)
+        let list = page.filter.apply(all)
         let unlocked = all.count(where: \.isUnlocked)
         let focusedIndex: Int? = if case .achievement(let i) = page.focus { i } else { nil }
 
@@ -217,14 +198,15 @@ struct GamePageView: View {
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28 - 20, alignment: .top), count: 2),
                               alignment: .leading, spacing: 4) {
-                        ForEach(shown.indices, id: \.self) { index in
-                            AchievementRow(achievement: shown[index], item: item, focused: index == focusedIndex)
+                        ForEach(list.indices, id: \.self) { index in
+                            AchievementRow(achievement: list[index], item: item, focused: index == focusedIndex)
+                                .entrance(shown, order: min(index, 12), rise: 10, gap: 0.028)
                                 .id(index)
                                 .onTapGesture { model.focusPage(.achievement(index)) }
                                 .accessibilityAddTraits(.isButton)
                         }
                     }
-                    .frame(maxWidth: 960 + 20, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentMargins(.top, 12, for: .scrollContent)
                 .contentMargins(.bottom, 48, for: .scrollContent)
@@ -286,8 +268,9 @@ struct GamePageView: View {
 
     private var manageTab: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(PageOption.allCases, id: \.self) { option in
+            ForEach(Array(PageOption.allCases.enumerated()), id: \.element) { i, option in
                 optionRow(option)
+                    .entrance(shown, order: i, rise: 10, gap: 0.028)
             }
         }
     }
@@ -305,7 +288,7 @@ struct GamePageView: View {
             }
         }
         .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(option == .uninstall ? Self.dangerColor : Color.consoleInk)
+        .foregroundStyle(option == .uninstall ? GamePageView.dangerColor : Color.consoleInk)
         .padding(.vertical, 14)
         .padding(.horizontal, 18)
         .frame(width: 340)
@@ -339,15 +322,6 @@ struct PressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
-}
-
-private extension HorizontalAlignment {
-    /// 62 % across, on both the art and its frame: the CSS `background-position: 62%`.
-    enum HeroFocus: AlignmentID {
-        static func defaultValue(in context: ViewDimensions) -> CGFloat { context.width * 0.62 }
-    }
-
-    static let heroFocus = HorizontalAlignment(HeroFocus.self)
 }
 
 private extension PageTab {

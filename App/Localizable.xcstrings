@@ -911,16 +911,6 @@
           }
         }
       }
-    },
-    "Últimos logros" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Latest achievements"
-          }
-        }
-      }
     }
   }
 }

@@ -11,6 +11,7 @@ struct GenreTabs: View {
 
     @Environment(ConsoleModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var ringSpace
 
     /// #4AA3FF, the ring on the chosen tab.
     static let ring = Color(red: 74 / 255, green: 163 / 255, blue: 255 / 255)
@@ -42,6 +43,8 @@ struct GenreTabs: View {
                 tab(index)
             }
         }
+        // One ring, sliding to the chosen tab.
+        .animation(reduceMotion ? nil : .console(0.3), value: selected)
     }
 
     private func tab(_ index: Int) -> some View {
@@ -57,6 +60,7 @@ struct GenreTabs: View {
             .overlay {
                 if isSelected {
                     Capsule().strokeBorder(Self.ring, lineWidth: 1.5)
+                        .matchedGeometryEffect(id: "ring", in: ringSpace)
                 }
             }
             .contentShape(Capsule())

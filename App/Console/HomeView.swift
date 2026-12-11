@@ -16,28 +16,31 @@ struct HomeView: View {
         ZStack(alignment: .topLeading) {
             ConsoleTopBar()
 
-            if !nav.homeGames.isEmpty {
-                HomeGenreTabs()
-                    .padding(.top, 84)
-                    .padding(.leading, 118)
-                    .padding(.trailing, 34)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if !nav.homeGames.isEmpty {
+                    HomeGenreTabs()
+                        .padding(.top, 84)
+                        .padding(.leading, 118)
+                        .padding(.trailing, 34)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                // The row hangs from an overlay so its own width (wider than the window) never drives the layout.
-                Color.clear
-                    .overlay(alignment: .bottomLeading) {
-                        GameRail()
-                            .id(tabKey)
-                            .transition(.opacity)
-                    }
-                    .padding(.bottom, 120)
-                    .animation(.easeOut(duration: 0.15), value: tabKey)
-            } else if model.libraryLoaded {
-                Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color.consoleSoft)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // The row hangs from an overlay so its own width (wider than the window) never drives the layout.
+                    Color.clear
+                        .overlay(alignment: .bottomLeading) {
+                            GameRail()
+                                .id(tabKey)
+                                .transition(.opacity)
+                        }
+                        .padding(.bottom, 120)
+                        .animation(.easeOut(duration: 0.15), value: tabKey)
+                } else if model.libraryLoaded {
+                    Text(nav.steamInstalled ? "Instala juegos en Steam y aparecerán aquí" : "Steam no está instalado")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color.consoleSoft)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
+            .stepsAsideForPage()
         }
     }
 }

@@ -85,14 +85,21 @@ struct ConsoleRootView: View {
         return nav.screen == .home ? .home : .library
     }
 
-    /// Covers the tabs while open; B returns to the same game.
+    /// Over the screen it came from, which steps aside while it's open; B returns to the same
+    /// game. The page brings its own parts in; it leaves by sinking a little and fading.
     private var page: some View {
         ZStack {
             if let open = model.navigator.page, let item = model.item(open.itemID) {
                 GamePageView(item: item, page: open)
+                    .id(open.itemID)
+                    .transition(.asymmetric(
+                        insertion: .identity,
+                        removal: reduceMotion
+                            ? .opacity.animation(.easeOut(duration: 0.15))
+                            : .offset(y: 26).combined(with: .opacity).animation(.easeIn(duration: 0.18))))
             }
         }
-        .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.3), value: model.navigator.page?.itemID)
+        .animation(.console(0.3), value: model.navigator.page?.itemID)
     }
 }
 
