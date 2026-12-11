@@ -762,6 +762,16 @@
         }
       }
     },
+    "El tamaño de la carpeta lleva al menos 3 minutos sin cambiar. Puedes esperar o cancelar la instalación." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder size hasn’t changed for at least 3 minutes. You can wait or cancel the installation."
+          }
+        }
+      }
+    },
     "No se abrió %@" : {
       "localizations" : {
         "en" : {

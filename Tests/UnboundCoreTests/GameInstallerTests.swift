@@ -138,6 +138,21 @@ import Testing
         #expect(try await bottles(runner).isEmpty)
     }
 
+    @Test func interruptedExtractionDoesNotRegisterTheVerifier() async throws {
+        let runner = FakeProcessRunner()
+        runner.onRun = Self.onInstaller([
+            "Games/X/_Redist/QuickSFV.EXE": "MZ",
+            "Games/X/unins000.exe": "MZ",
+            "Games/X/Content/XACT/Wave Bank.xwb": "",
+        ])
+        let file = try installerFile("setup_x_1.0_(1).exe")
+        await #expect(throws: GameInstallError.noGameFound) {
+            _ = try await installer(runner).install(file, progress: { _ in })
+        }
+        #expect(WindowsGameStore(paths: paths).all().isEmpty)
+        #expect(try await bottles(runner).isEmpty)
+    }
+
     @Test func severalCandidatesAreLeftToChoose() async throws {
         let runner = FakeProcessRunner()
         runner.onRun = Self.onInstaller(["Games/X/a.exe": "MZaaaa", "Games/X/b.exe": "MZ"])
@@ -197,6 +212,17 @@ import Testing
         #expect(try await bottles(runner).isEmpty)
     }
 
+    @Test func unchangedSizeWarnsUntilCopyResumes() {
+        let start = ContinuousClock.now
+        var monitor = InstallProgressMonitor()
+        #expect(monitor.step(bytes: 0, at: start) == .installing(copied: 0))
+        #expect(monitor.step(bytes: 0, at: start + .seconds(180)) == .unchanged)
+        #expect(monitor.step(bytes: 42, at: start + .seconds(181)) == .installing(copied: 42))
+        #expect(monitor.step(bytes: 42, at: start + .seconds(360)) == .installing(copied: 42))
+        #expect(monitor.step(bytes: 42, at: start + .seconds(361)) == .unchanged)
+        #expect(monitor.step(bytes: 10, at: start + .seconds(362)) == .installing(copied: 10))
+    }
+
     @Test func folderNamesDropCharactersWindowsRejects() {
         #expect(GameInstaller.folderName(for: #"Ys: Origin? <Deluxe>"#) == "Ys Origin Deluxe")
         #expect(GameInstaller.folderName(for: "///") == "Game")
@@ -225,6 +251,7 @@ final class GameStepRecorder: @unchecked Sendable {
                 case .preparing: "preparing"
                 case .creatingBottle: "creatingBottle"
                 case .installing: "installing"
+                case .unchanged: "unchanged"
                 case .waitingForInstaller: "waitingForInstaller"
                 case .finding: "finding"
                 }

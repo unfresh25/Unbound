@@ -20,6 +20,18 @@ import Testing
         """
     }
 
+    @Test func ignoresVerifiersAndEmptyExecutablesButKeepsTheGame() throws {
+        let drive = try Fixtures.tempDir()
+        try put(drive, "Games/X/_REDIST/tool.exe")
+        try put(drive, "Games/X/QuickSFV.exe")
+        try put(drive, "Games/X/createdump.exe")
+        try put(drive, "Games/X/partial.exe", bytes: 0)
+        try put(drive, "Games/X/Game.exe")
+        #expect(GameFinder.find(in: drive, before: []) == .candidates([
+            GameCandidate(exe: "Games/X/Game.exe", bytes: 10),
+        ]))
+    }
+
     @Test func gogInfoNamesTheGameAndItsExecutable() throws {
         let c = try Fixtures.tempDir()
         let before = GameFinder.executables(in: c)

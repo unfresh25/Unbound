@@ -5,9 +5,23 @@ public enum GameInstallStep: Sendable, Equatable {
     case creatingBottle
     /// An installer working on its own; `copied` is what its folder holds so far, when known.
     case installing(copied: Int64?)
+    case unchanged
     /// An installer with its own window: the owner follows its steps.
     case waitingForInstaller
     case finding
+}
+
+struct InstallProgressMonitor {
+    private var lastChange: (bytes: Int64, time: ContinuousClock.Instant)?
+
+    mutating func step(bytes: Int64, at time: ContinuousClock.Instant) -> GameInstallStep {
+        if let lastChange, lastChange.bytes == bytes {
+            if time - lastChange.time >= .seconds(180) { return .unchanged }
+        } else {
+            lastChange = (bytes, time)
+        }
+        return .installing(copied: bytes)
+    }
 }
 
 public enum GameInstallError: Error, Equatable {
@@ -172,9 +186,12 @@ public struct GameInstaller: Sendable {
         progress(folder == nil ? .waitingForInstaller : .installing(copied: nil))
         let weigh = folder.map { folder in
             Task.detached(priority: .utility) {
+                var monitor = InstallProgressMonitor()
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                    progress(.installing(copied: DirectorySize.bytes(of: folder)))
+                    let bytes = DirectorySize.bytes(of: folder)
+                    guard !Task.isCancelled else { return }
+                    progress(monitor.step(bytes: bytes, at: .now))
                 }
             }
         }
@@ -183,6 +200,13 @@ public struct GameInstaller: Sendable {
         return try await withTaskCancellationHandler {
             if let log = spec.logFile {
                 try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+            if folder != nil, let source = spec.arguments.first,
+               let argument = FreeArcSetup.loaderArgument(for: URL(filePath: source)) {
+                let setup = FreeArcSetup(drive: paths.bottle(bottle.id).appending(path: "drive_c"), installer: URL(filePath: source))
+                return try await setup.run(spec: spec, argument: argument, runner: runner) {
+                    try await bottles.killAll(in: bottle)
+                }
             }
             return try await runner.run(spec)
         } onCancel: {

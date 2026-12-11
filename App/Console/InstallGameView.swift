@@ -49,6 +49,7 @@ struct InstallGameView: View {
             .progressViewStyle(.linear)
             .tint(Color.consoleInk)
             Text(detail(for: step))
+                .multilineTextAlignment(.center)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.consoleMute)
                 .monospacedDigit()
@@ -69,7 +70,7 @@ struct InstallGameView: View {
         switch step {
         case .preparing: String(localized: "Preparando…")
         case .creatingBottle: String(localized: "Preparando \(name)…")
-        case .installing: String(localized: "Instalando \(name)…")
+        case .installing, .unchanged: String(localized: "Instalando \(name)…")
         case .waitingForInstaller: String(localized: "Sigue los pasos del instalador")
         case .finding: String(localized: "Buscando el juego…")
         }
@@ -79,6 +80,8 @@ struct InstallGameView: View {
         switch step {
         case .installing(let copied?):
             String(localized: "\(copied.formatted(.byteCount(style: .file))) copiados")
+        case .unchanged:
+            String(localized: "El tamaño de la carpeta lleva al menos 3 minutos sin cambiar. Puedes esperar o cancelar la instalación.")
         case .waitingForInstaller:
             String(localized: "Su ventana está abierta aparte. Unbound sigue cuando termine.")
         default:

@@ -51,9 +51,10 @@ public enum GameFinder {
         if let game = files.lazy.filter(isGOGInfo).compactMap({ gogGame(at: $0, in: driveC) }).first {
             return .gog(game)
         }
-        let candidates = files
+        let programs = files
             .filter { $0.lowercased().hasSuffix(".exe") && !before.contains($0) && !isHelper($0) }
             .map { GameCandidate(exe: $0, bytes: size(of: driveC.appending(path: $0))) }
+        let candidates = programs.filter { $0.bytes > 0 }
             .sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.exe < $1.exe }
         return .candidates(candidates)
     }
@@ -104,13 +105,13 @@ public enum GameFinder {
         let exe = ([folder] + taskPath.split(whereSeparator: { $0 == "\\" || $0 == "/" }).map(String.init))
             .filter { !$0.isEmpty }.joined(separator: "/")
         // GOG also leaves a lone copy of the info in its support folder: only the one beside the game counts.
-        guard FileManager.default.fileExists(atPath: driveC.appending(path: exe).path) else { return nil }
+        guard !isHelper(exe), size(of: driveC.appending(path: exe)) > 0 else { return nil }
         let arguments = task.arguments.map { $0.split(separator: " ").map(String.init) } ?? []
         return GOGGame(name: info.name, exe: exe, folder: folder, arguments: arguments, gogID: info.gameId)
     }
 
     private static let helperFolders: Set<String> = [
-        "redist", "__redist", "_commonredist", "directx", "__installer", "__support",
+        "redist", "_redist", "__redist", "_commonredist", "directx", "__installer", "__support",
         "installshield installation information", "package cache", "temp",
     ]
     private static let helperPrefixes = [
@@ -122,7 +123,7 @@ public enum GameFinder {
     /// Uninstallers, crash reporters and the runtimes games bring along.
     private static func isHelper(_ path: String) -> Bool {
         let parts = path.lowercased().split(separator: "/").map(String.init)
-        guard let name = parts.last else { return true }
+        guard let name = parts.last, name != "quicksfv.exe", name != "createdump.exe" else { return true }
         if parts.first == "programdata" || parts.dropLast().contains(where: helperFolders.contains) { return true }
         return helperPrefixes.contains { name.hasPrefix($0) } || helperParts.contains { name.contains($0) }
     }
