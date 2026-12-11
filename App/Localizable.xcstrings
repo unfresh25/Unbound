@@ -12,16 +12,6 @@
         }
       }
     },
-    "Abre la carpeta del juego en Finder" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the game's folder in Finder"
-          }
-        }
-      }
-    },
     "Abriendo %@…" : {
       "localizations" : {
         "en" : {
@@ -38,16 +28,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open"
-          }
-        }
-      }
-    },
-    "Abrir\nSteam" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open\nSteam"
           }
         }
       }
@@ -102,42 +82,12 @@
         }
       }
     },
-    "Aparece primero en Inicio" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows first on Home"
-          }
-        }
-      }
-    },
     "Atrás" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Back"
-          }
-        }
-      }
-    },
-    "Añadir" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add"
-          }
-        }
-      }
-    },
-    "Añadir a favoritos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to favorites"
           }
         }
       }
@@ -222,6 +172,26 @@
         }
       }
     },
+    "Conseguido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked"
+          }
+        }
+      }
+    },
+    "Conseguidos · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked · %lld"
+          }
+        }
+      }
+    },
     "Crear" : {
       "localizations" : {
         "en" : {
@@ -272,6 +242,16 @@
         }
       }
     },
+    "Detalles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        }
+      }
+    },
     "Elegir" : {
       "localizations" : {
         "en" : {
@@ -312,22 +292,32 @@
         }
       }
     },
-    "Inicio" : {
+    "Favorito" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Home"
+            "value" : "Favorite"
           }
         }
       }
     },
-    "Instala Steam desde Añadir" : {
+    "Filtrar" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Install Steam from Add"
+            "value" : "Filter"
+          }
+        }
+      }
+    },
+    "Gestionar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage"
           }
         }
       }
@@ -372,16 +362,6 @@
         }
       }
     },
-    "Instalar\nSteam" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install\nSteam"
-          }
-        }
-      }
-    },
     "Instalar DXVK" : {
       "localizations" : {
         "en" : {
@@ -402,16 +382,6 @@
         }
       }
     },
-    "Instalar o comprar juegos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install or buy games"
-          }
-        }
-      }
-    },
     "Intentar igualmente" : {
       "localizations" : {
         "en" : {
@@ -422,12 +392,12 @@
         }
       }
     },
-    "Juegos" : {
+    "Jugado" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Games"
+            "value" : "Played"
           }
         }
       }
@@ -462,6 +432,36 @@
         }
       }
     },
+    "Logro oculto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden achievement"
+          }
+        }
+      }
+    },
+    "Logros" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achievements"
+          }
+        }
+      }
+    },
+    "Logros · %lld de %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achievements · %lld of %lld"
+          }
+        }
+      }
+    },
     "Mando conectado" : {
       "localizations" : {
         "en" : {
@@ -472,12 +472,32 @@
         }
       }
     },
+    "Menú" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu"
+          }
+        }
+      }
+    },
     "Mostrar en Finder" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show in Finder"
+          }
+        }
+      }
+    },
+    "No" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
           }
         }
       }
@@ -552,22 +572,32 @@
         }
       }
     },
-    "Opciones" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options"
-          }
-        }
-      }
-    },
     "Parece usar antitrampas: probablemente no funcione en Mac." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seems to use anti-cheat: it probably won't work on a Mac."
+          }
+        }
+      }
+    },
+    "Pendiente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        }
+      }
+    },
+    "Pendientes · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked · %lld"
           }
         }
       }
@@ -612,26 +642,6 @@
         }
       }
     },
-    "Página del juego" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Game page"
-          }
-        }
-      }
-    },
-    "Quitar de favoritos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove from favorites"
-          }
-        }
-      }
-    },
     "Reiniciar Steam" : {
       "localizations" : {
         "en" : {
@@ -668,16 +678,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quit Unbound"
-          }
-        }
-      }
-    },
-    "Se hace a través de Steam" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done through Steam"
           }
         }
       }
@@ -752,12 +752,32 @@
         }
       }
     },
-    "Tiempo jugado" : {
+    "Sí" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Time played"
+            "value" : "Yes"
+          }
+        }
+      }
+    },
+    "Todos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
+    "Todos · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All · %lld"
           }
         }
       }
@@ -838,6 +858,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last played"
+          }
+        }
+      }
+    },
+    "Últimos logros" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest achievements"
           }
         }
       }

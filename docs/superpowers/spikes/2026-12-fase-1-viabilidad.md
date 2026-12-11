@@ -78,3 +78,14 @@ Probado en la app con el bottle real y Just Volleyball:
 - **Instalar Steam** en una raíz limpia (`UNBOUND_ROOT`): Wine, DXVK, bottle y Steam en unos 100 s; luego se abre el inicio de sesión de Steam.
 - **Salir con ⌘Q** con Steam abierto y sin descargas: Steam y su bottle se cierran y no queda ningún proceso de Wine.
 - **Inglés:** con el idioma en inglés, todos los textos de la consola salen en inglés.
+
+## Fase 3: resultado (2026-12-10)
+
+Biblioteca rediseñada al estilo PS5:
+
+- **Inicio** con la biblioteca, pestañas por género (cambian con LB/RB) y filtro.
+- **Tráiler** en silencio tras 30 s sin actividad en Inicio; se para con cualquier botón, parada de la pantalla o cuelgue.
+- **Página del juego** con pestañas y logros reales de Steam (conseguidos con fecha, ocultos, últimos logros).
+- **Menú** con acceso a la Biblioteca y siempre en pantalla completa.
+- **Pruebas:** `swift test` pasa con 202 pruebas en 28 suites; `xcodebuild` compila sin avisos. El catálogo de textos coincide con los `.stringsdata` (0 faltan / 0 sobran) y todo tiene inglés.
+Comprobaciones del dueño: pendientes
