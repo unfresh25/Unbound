@@ -15,6 +15,12 @@ nonisolated enum PlayWatch {
         GameDetector.isRunningNatively(installDir: installDir, in: SystemProcessLister().snapshot())
     }
 
+    /// A Mac app, with whatever it starts from inside itself.
+    @concurrent
+    static func isAppRunning(_ app: URL) async -> Bool {
+        GameDetector.isAppRunning(app, in: SystemProcessLister().snapshot())
+    }
+
     /// One process listing for the whole library, for the quit check.
     @concurrent
     static func anyRunning(installDirNames: [String], prefix: URL) async -> Bool {

@@ -64,6 +64,10 @@ final class ConsoleModel {
     @ObservationIgnored private var owners: [SteamStore: UInt64] = [:]
     /// Games installed in both Steams, as shown now.
     @ObservationIgnored private var withOtherCopy: Set<String> = []
+    /// Size on disk of each Mac app, by item id: nobody else says it, so Unbound adds it up.
+    @ObservationIgnored private var appSizes: [String: Int64] = [:]
+    /// Mac apps whose size was added up since they were last played.
+    @ObservationIgnored private var measuredApps: Set<String> = []
     /// Set while Unbound waits to quit; a game ending then doesn't bring the console back.
     @ObservationIgnored var isQuitting = false
     @ObservationIgnored private var idle = IdleTimer(now: .now)
@@ -111,8 +115,10 @@ final class ConsoleModel {
     }
 
     func artwork(_ kind: ArtworkKind, for item: LibraryItem) async -> URL? {
-        guard let appID = item.appID else { return nil }
-        return await artworkResolver.resolve(kind, appID: appID)
+        switch item.origin {
+        case .steam(let appID, _): await artworkResolver.resolve(kind, appID: appID)
+        case .macApp(let bundleID): await artworkResolver.resolve(kind, bundleID: bundleID)
+        }
     }
 
     /// The colour icon once unlocked, the grey one while pending; none for a hidden pending one.
@@ -158,21 +164,13 @@ final class ConsoleModel {
     /// afterwards only for a game with no saved copy that wasn't asked for yet (a new install).
     private func reloadLibrary(refreshingStore: Bool) {
         macSteam = MacSteam.locate()
-        guard steam != nil || macSteam != nil else {
-            items = []
-            owners = [:]
-            withOtherCopy = []
-            storeTask?.cancel()
-            storeTask = nil
-            storeInfo = [:]
-            updateNavigator()
-            return
-        }
+        owners = [:]
         let state = LibraryStateStore(paths: paths).load()
         let windows = reader(for: .windows).map { compose($0, store: .windows, state: state) } ?? []
         let mac = reader(for: .mac).map { compose($0, store: .mac, state: state) } ?? []
         let merged = Library.merge(windows: windows, mac: mac, preferWindows: state.preferWindows)
-        items = merged.items
+        let apps = Library.compose(macApps: MacAppGames.scanner.games(), sizes: appSizes, state: state)
+        items = merged.items + apps
         withOtherCopy = merged.withOtherCopy
         let appIDs = items.compactMap(\.appID)
         storeInfo = storeService.cached(appIDs)
@@ -211,7 +209,8 @@ final class ConsoleModel {
             steamInstalled: steam != nil,
             macSteamInstalled: macSteam != nil,
             macGames: Set(items.filter { $0.store == .mac }.map(\.id)),
-            withOtherCopy: withOtherCopy
+            withOtherCopy: withOtherCopy,
+            macApps: Set(items.filter { $0.store == nil }.map(\.id))
         )
         syncPageAchievements()
     }
@@ -236,10 +235,13 @@ final class ConsoleModel {
 
     private func watchLibrary() {
         watchTask?.cancel()
-        let folders = SteamStore.allCases.compactMap(reader(for:)).flatMap { $0.steamappsFolders() }
-        guard !folders.isEmpty else { return }
-        // Only manifests and the library list change the library; a game's logs or a download's chunks don't.
-        let watcher = DirectoryWatcher(directories: folders, relevant: SteamLibraryReader.isLibraryFile)
+        let apps = MacAppGames.scanner
+        let folders = SteamStore.allCases.compactMap(reader(for:)).flatMap { $0.steamappsFolders() } + apps.folders
+        // Only manifests, the library list and apps coming or going change the library; a game's
+        // logs or a download's chunks don't.
+        let watcher = DirectoryWatcher(directories: folders) { path in
+            SteamLibraryReader.isLibraryFile(path) || apps.isAppChange(path)
+        }
         watchTask = Task { [weak self] in
             for await _ in watcher.changes() {
                 self?.reloadLibrary()
@@ -386,7 +388,20 @@ final class ConsoleModel {
         achievementsItemID = id
         achievementsTask?.cancel()
         pageAchievements = nil
-        if let id { readAchievements(itemID: id) }
+        if let id {
+            readAchievements(itemID: id)
+            measureApp(itemID: id)
+        }
+    }
+
+    /// Adds up a Mac app's size when its page opens, once until it is played again.
+    private func measureApp(itemID: String) {
+        guard let item = item(itemID), item.store == nil, measuredApps.insert(itemID).inserted else { return }
+        Task {
+            let size = await MacAppGames.size(of: item.installDir)
+            appSizes[itemID] = size
+            if let i = items.firstIndex(where: { $0.id == itemID }) { items[i].sizeOnDisk = size }
+        }
     }
 
     /// Off the main thread; the result only lands if that game's page is still open.
@@ -499,7 +514,9 @@ final class ConsoleModel {
     /// Shows "Opening…" before the first `await`, so a second press already lands on the panel,
     /// then asks Steam to start the game and watches for it.
     private func play(_ id: String, checkSteam: Bool) async throws {
-        guard let item = item(id), case .steam(let appID, let store) = item.origin else { return }
+        guard let item = item(id) else { return }
+        if tracker.isWatching { return playWhileWatching(item) }
+        guard case .steam(let appID, let store) = item.origin else { return try await playApp(item) }
         if store == .mac { return playOnMac(item, appID: appID) }
         guard let steam, let controller = steamController else { return }
         if checkSteam, PlayWatch.steamEnvironment(prefix: steam.prefix) == .foreign {
@@ -522,6 +539,41 @@ final class ConsoleModel {
         let dir = item.installDir
         watchPlay { await PlayWatch.isRunningNatively(installDir: dir) }
         MacSteam.play(appID: appID)
+    }
+
+    /// Opens a Mac app, or brings it forward if it was already open.
+    private func playApp(_ item: LibraryItem) async throws {
+        guard tracker.start(itemID: item.id, at: .now, mayRestart: true) else { return }
+        navigator.present(.opening(itemID: item.id))
+        let app = item.installDir
+        watchPlay { await PlayWatch.isAppRunning(app) }
+        if !MacAppGames.bringForward(folder: app) { try await MacAppGames.open(app) }
+    }
+
+    /// Play with another launch still watched. Only one is watched at a time, so instead of doing
+    /// nothing it goes back to that game, or says which one is open.
+    private func playWhileWatching(_ item: LibraryItem) {
+        switch tracker.phase {
+        case .playing(let id, _) where id == item.id:
+            if item.isMac { _ = MacAppGames.bringForward(folder: item.installDir) }
+            NSApp.hide(nil)
+        case .playing(let id, _):
+            flash(String(localized: "\(self.item(id)?.name ?? "") sigue abierto"))
+        case .opening(let id, _):
+            flash(String(localized: "\(self.item(id)?.name ?? "") se está abriendo"))
+        case .idle, .failed:
+            break
+        }
+    }
+
+    /// A notice that goes away on its own.
+    private func flash(_ text: String) {
+        guard !isQuitting else { return }
+        notice = text
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if notice == text { notice = nil }
+        }
     }
 
     /// Shows the game's other copy: the choice is saved, and the open page follows the game.
@@ -589,8 +641,10 @@ final class ConsoleModel {
             // Steam writes its playtime, manifest and stats a few seconds after the game exits.
             Task {
                 try? await Task.sleep(for: .seconds(5))
+                measuredApps.remove(session.itemID)
                 reloadLibrary()
                 guard navigator.page?.itemID == session.itemID else { return }
+                measureApp(itemID: session.itemID)
                 readAchievements(itemID: session.itemID, keepingOnFailure: true, retry: true)
             }
         case .timedOut(let id):
@@ -619,7 +673,7 @@ final class ConsoleModel {
     func gameIsRunning() async -> Bool {
         guard let steam else { return false }
         // A Mac game runs outside the bottle: closing Windows Steam doesn't touch it.
-        if case .playing(let id, _) = tracker.phase, item(id)?.store != .mac { return true }
+        if case .playing(let id, _) = tracker.phase, item(id)?.isMac != true { return true }
         let windowsGames = items.filter { $0.store == .windows }
         return await PlayWatch.anyRunning(installDirNames: windowsGames.map(\.installDir.lastPathComponent), prefix: steam.prefix)
     }
