@@ -45,7 +45,7 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
         SPARKLE_FEED_URL: https://github.com/unfresh25/Unbound/releases/latest/download/appcast.xml
-        SPARKLE_PUBLIC_KEY: ""
+        SPARKLE_PUBLIC_KEY: "X/dWCTO5qg1CuErkYgiwWjk6+3cbLHxF03cjPz3lGzY="
         PRODUCT_BUNDLE_IDENTIFIER: io.github.unbound.Unbound
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO
