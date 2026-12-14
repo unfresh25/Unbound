@@ -61,9 +61,12 @@ public enum GameDetector {
         }
     }
 
-    public static func steamEnvironment(prefix: URL, in processes: [ProcessSnapshot]) -> SteamEnvironmentStatus {
+    /// `d3dMetal`: whether Steam's games should run on D3DMetal now. They inherit Steam's environment,
+    /// so a Steam opened with the other graphics counts as foreign until it restarts.
+    public static func steamEnvironment(prefix: URL, d3dMetal: Bool = false, in processes: [ProcessSnapshot]) -> SteamEnvironmentStatus {
         guard let steam = processes.first(where: { belongs($0, to: prefix) && isSteamClient($0) }) else { return .notRunning }
-        return steam.environment["WINEMSYNC"] == "1" ? .unbound : .foreign
+        let hasD3DMetal = steam.environment["CX_ACTIVE_GRAPHICS_BACKEND"] == "d3dmetal"
+        return steam.environment["WINEMSYNC"] == "1" && hasD3DMetal == d3dMetal ? .unbound : .foreign
     }
 
     private static func isSteamClient(_ p: ProcessSnapshot) -> Bool {

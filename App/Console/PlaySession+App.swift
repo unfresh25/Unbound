@@ -36,7 +36,7 @@ nonisolated enum PlayWatch {
 
     /// Synchronous on purpose: it runs once, right when the player presses Play, and has to
     /// finish before the "Opening…" panel appears.
-    static func steamEnvironment(prefix: URL) -> SteamEnvironmentStatus {
-        GameDetector.steamEnvironment(prefix: prefix, in: SystemProcessLister().snapshot())
+    static func steamEnvironment(prefix: URL, d3dMetal: Bool = false) -> SteamEnvironmentStatus {
+        GameDetector.steamEnvironment(prefix: prefix, d3dMetal: d3dMetal, in: SystemProcessLister().snapshot())
     }
 }

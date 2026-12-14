@@ -12,7 +12,7 @@ struct Context {
         guard let root = await installer.installedRoot(Runtimes.wine) else {
             throw ValidationError("Wine no está instalado. Ejecuta: unbound runtime install")
         }
-        return WineInstallation(root: root)
+        return try D3DMetal(paths: paths).prepare(WineInstallation(root: root))
     }
 
     func bottles() async throws -> BottleManager {

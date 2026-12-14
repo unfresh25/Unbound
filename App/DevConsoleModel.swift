@@ -19,7 +19,7 @@ final class DevConsoleModel {
     var lastLog: URL?
     var errorMessage: String?
 
-    var wine: WineInstallation? { wineRoot.map(WineInstallation.init(root:)) }
+    var wine: WineInstallation? { wineRoot.map { WineInstallation(root: $0) } }
     private var manager: BottleManager? { wine.map { BottleManager(paths: paths, wine: $0, runner: runner) } }
 
     func refresh() async {

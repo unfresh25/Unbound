@@ -151,12 +151,30 @@ final class ConsoleModel {
     /// Finds Steam, reads the library and keeps it fresh while Steam changes its files.
     func start() async {
         let installer = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
-        wine = await installer.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
+        wine = await installedWine(installer)
         await removeUnfinishedInstalls()
         await locateSteam()
         reloadLibrary(refreshingStore: true)
         watchLibrary()
         if NSApp.isActive, idleTask == nil { startIdleClock() }
+    }
+
+    /// The installed Wine, with its D3DMetal copy when the owner added D3DMetal. If that copy can't
+    /// be made (a full disk), games still run on DXVK.
+    private func installedWine(_ installer: RuntimeInstaller) async -> WineInstallation? {
+        guard let root = await installer.installedRoot(Runtimes.wine) else { return nil }
+        let plain = WineInstallation(root: root)
+        do {
+            return try await Self.prepare(plain, with: D3DMetal(paths: paths))
+        } catch {
+            log.error("D3DMetal copy of Wine failed: \(String(describing: error), privacy: .public)")
+            return plain
+        }
+    }
+
+    @concurrent
+    private nonisolated static func prepare(_ wine: WineInstallation, with d3dMetal: D3DMetal) async throws -> WineInstallation {
+        try d3dMetal.prepare(wine)
     }
 
     private func locateSteam() async {
@@ -564,7 +582,9 @@ final class ConsoleModel {
         guard case .steam(let appID, let store) = item.origin else { return try await playApp(item) }
         if store == .mac { return playOnMac(item, appID: appID) }
         guard let steam, let controller = steamController else { return }
-        if checkSteam, PlayWatch.steamEnvironment(prefix: steam.prefix) == .foreign {
+        let d3dMetal = steam.bottle.backend.resolved(dxvkInstalled: steam.bottle.dxvkInstalled,
+                                                     d3dMetalAvailable: wine?.d3dMetalRoot != nil) == .d3dMetal
+        if checkSteam, PlayWatch.steamEnvironment(prefix: steam.prefix, d3dMetal: d3dMetal) == .foreign {
             navigator.present(.foreignSteam(itemID: id))
             return
         }
@@ -772,7 +792,7 @@ final class ConsoleModel {
                 }
             }
             installStep = nil
-            wine = await runtimes.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
+            wine = await installedWine(runtimes)
             steam = install
             artworkResolver = makeArtworkResolver()
             reloadLibrary()
@@ -834,7 +854,7 @@ final class ConsoleModel {
                 // The install may have brought Wine for the first time.
                 if wine == nil {
                     let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
-                    wine = await runtimes.installedRoot(Runtimes.wine).map(WineInstallation.init(root:))
+                    wine = await installedWine(runtimes)
                 }
                 // A cancel that came while the installer was finishing: the game goes too.
                 if gameInstallCancelling || Task.isCancelled {

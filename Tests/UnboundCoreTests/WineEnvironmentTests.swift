@@ -43,7 +43,7 @@ import Testing
     @Test func crashDebuggerIsAlwaysDisabled() {
         for backend in [GraphicsBackend.d3dMetal, .automatic] {
             let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: backend, base: [:])
-            #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d")
+            #expect(env["WINEDLLOVERRIDES"]?.hasPrefix("winedbg.exe=d") == true)
         }
     }
 
@@ -55,7 +55,7 @@ import Testing
         #expect(dxvk["WINEDLLOVERRIDES"]?.contains("d3d12,d3d12core=") == true)
         #expect(wined3d["WINEDLLOVERRIDES"]?.contains("d3d12,d3d12core=") == true)
         let metal = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .d3dMetal, base: [:])
-        #expect(metal["WINEDLLOVERRIDES"]?.contains("d3d12") == false)
+        #expect(metal["WINEDLLOVERRIDES"]?.contains("d3d12,d3d12core=") == false)
     }
 
     @Test func bundledLibrariesComeFirst() {

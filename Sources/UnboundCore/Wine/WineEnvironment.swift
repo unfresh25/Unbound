@@ -6,18 +6,19 @@ public enum WineEnvironment {
     /// Environment for running Wine in `prefix`. `backend` must already be resolved.
     public static func make(wine: WineInstallation, prefix: URL, backend: GraphicsBackend,
                             base: [String: String]) -> [String: String] {
+        let root = wine.serving(backend).root
         var env = base
         env["WINEPREFIX"] = prefix.path
         env["WINEDEBUG"] = "-all"
         // CrossOver's Wine implements msync (Mach semaphores), not esync.
         env["WINEMSYNC"] = "1"
-        let bin = wine.root.appending(path: "bin").path
+        let bin = root.appending(path: "bin").path
         env["PATH"] = [bin, base["PATH"]].compactMap { $0 }.joined(separator: ":")
         // LANG is left alone: without it Wine takes the language from the Mac's settings.
         // Wine dlopens FreeType, GnuTLS, SDL2 and MoltenVK by name; ours are bundled in <root>/lib.
         // SIP strips DYLD_* when a protected binary (/bin/sh, env, nohup…) is in the launch
         // chain, so Wine must be exec'd directly.
-        env["DYLD_FALLBACK_LIBRARY_PATH"] = wine.root.appending(path: "lib").path + ":/usr/lib"
+        env["DYLD_FALLBACK_LIBRARY_PATH"] = root.appending(path: "lib").path + ":/usr/lib"
         // Never start Wine's crash debugger: a crash loop once spawned thousands of
         // winedbg processes and froze the Mac. A crashing program just exits.
         var overrides = [crashDebuggerOff]
@@ -27,7 +28,15 @@ public enum WineEnvironment {
             env["DXVK_ASYNC"] = "1"
         case .wined3d:
             overrides.append("d3d9,d3d10core,d3d11,dxgi=b")
-        case .d3dMetal, .automatic:
+        case .d3dMetal:
+            // Apple's are Wine builtins. 32-bit games, which D3DMetal doesn't serve, go on to the bottle's DXVK.
+            overrides.append("d3d9=n,b;d3d11,d3d12,dxgi=b,n")
+            env["DXVK_ASYNC"] = "1"
+            env["CX_ACTIVE_GRAPHICS_BACKEND"] = "d3dmetal"
+            env["CX_APPLEGPTK_LIBD3DSHARED_PATH"] = root.appending(path: "lib/external/libd3dshared.dylib").path
+            // Many DirectX 12 games need AVX, which Rosetta has but doesn't announce.
+            env["ROSETTA_ADVERTISE_AVX"] = "1"
+        case .automatic:
             break
         }
         // Without D3DMetal, DirectX 12 goes through vkd3d on MoltenVK, which can't build many

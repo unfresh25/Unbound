@@ -15,7 +15,7 @@ public struct Launcher: Sendable {
     }
 
     public func spec(for exe: URL, arguments: [String], in bottle: Bottle) -> ProcessSpec {
-        let backend = bottle.backend.resolved(dxvkInstalled: bottle.dxvkInstalled, d3dMetalAvailable: false)
+        let backend = bottle.backend.resolved(dxvkInstalled: bottle.dxvkInstalled, d3dMetalAvailable: wine.d3dMetalRoot != nil)
         let env = WineEnvironment.make(wine: wine, prefix: paths.bottle(bottle.id), backend: backend,
                                        base: ProcessInfo.processInfo.environment)
         let formatter = DateFormatter()
@@ -23,7 +23,7 @@ public struct Launcher: Sendable {
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         let logName = "\(formatter.string(from: now()))-\(exe.deletingPathExtension().lastPathComponent).log"
-        return ProcessSpec(executable: wine.wine,
+        return ProcessSpec(executable: wine.serving(backend).wine,
                            arguments: [exe.path] + arguments,
                            environment: env,
                            workingDirectory: exe.deletingLastPathComponent(),
@@ -32,10 +32,10 @@ public struct Launcher: Sendable {
 
     /// A Wine builtin command such as `reg` or `wineboot`, with the bottle's environment and no log.
     public func builtinSpec(_ arguments: [String], in bottle: Bottle) -> ProcessSpec {
-        let backend = bottle.backend.resolved(dxvkInstalled: bottle.dxvkInstalled, d3dMetalAvailable: false)
+        let backend = bottle.backend.resolved(dxvkInstalled: bottle.dxvkInstalled, d3dMetalAvailable: wine.d3dMetalRoot != nil)
         let env = WineEnvironment.make(wine: wine, prefix: paths.bottle(bottle.id), backend: backend,
                                        base: ProcessInfo.processInfo.environment)
-        return ProcessSpec(executable: wine.wine, arguments: arguments, environment: env)
+        return ProcessSpec(executable: wine.serving(backend).wine, arguments: arguments, environment: env)
     }
 
     public func launch(_ exe: URL, arguments: [String], in bottle: Bottle) throws -> any RunningProcess {
