@@ -92,12 +92,52 @@
         }
       }
     },
+    "Abrir el disco otra vez" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the disk again"
+          }
+        }
+      }
+    },
+    "Abrir la página de Apple" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Apple's page"
+          }
+        }
+      }
+    },
     "Abrir ventana de desarrollo" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Developer Window"
+          }
+        }
+      }
+    },
+    "Acepta la licencia de Apple" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept Apple's license"
+          }
+        }
+      }
+    },
+    "Ahora no" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
           }
         }
       }
@@ -252,6 +292,16 @@
         }
       }
     },
+    "Comprueba que queda espacio en el disco e inténtalo otra vez." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that there is space left on the disk and try again."
+          }
+        }
+      }
+    },
     "Conseguido" : {
       "localizations" : {
         "en" : {
@@ -268,6 +318,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unlocked · %lld"
+          }
+        }
+      }
+    },
+    "Continuar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "Copiando D3DMetal…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying D3DMetal…"
           }
         }
       }
@@ -302,12 +372,32 @@
         }
       }
     },
+    "Descarga «Evaluation environment for Windows games» en tu carpeta Descargas. Unbound la abrirá al terminar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download “Evaluation environment for Windows games” to your Downloads folder. Unbound will open it when it finishes."
+          }
+        }
+      }
+    },
     "Descargando Steam…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloading Steam…"
+          }
+        }
+      }
+    },
+    "Descargando Wine…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading Wine…"
           }
         }
       }
@@ -332,6 +422,26 @@
         }
       }
     },
+    "DirectX 12" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DirectX 12"
+          }
+        }
+      }
+    },
+    "DirectX 12 está listo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DirectX 12 is ready"
+          }
+        }
+      }
+    },
     "El instalador no dejó ningún juego." : {
       "localizations" : {
         "en" : {
@@ -348,6 +458,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The installer ended with an error."
+          }
+        }
+      }
+    },
+    "El tamaño de la carpeta lleva al menos 3 minutos sin cambiar. Puedes esperar o cancelar la instalación." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder size hasn’t changed for at least 3 minutes. You can wait or cancel the installation."
           }
         }
       }
@@ -372,6 +492,16 @@
         }
       }
     },
+    "Empezar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get started"
+          }
+        }
+      }
+    },
     "En disco" : {
       "localizations" : {
         "en" : {
@@ -382,12 +512,42 @@
         }
       }
     },
+    "En la Biblioteca puedes instalar Steam o un juego cuando quieras." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can install Steam or a game from the Library whenever you want."
+          }
+        }
+      }
+    },
+    "Entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter"
+          }
+        }
+      }
+    },
     "Ese bottle ya no existe." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "That bottle no longer exists."
+          }
+        }
+      }
+    },
+    "Esperando la descarga…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the download…"
           }
         }
       }
@@ -438,6 +598,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "At least %@ of free space is needed."
+          }
+        }
+      }
+    },
+    "Hay un Wine nuevo. Se usará la próxima vez que abras Unbound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is a new Wine. It will be used the next time you open Unbound."
+          }
+        }
+      }
+    },
+    "Inicia sesión en la ventana de Steam y tus juegos aparecerán en Inicio." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in in the Steam window and your games will appear in Home."
           }
         }
       }
@@ -522,6 +702,16 @@
         }
       }
     },
+    "Instalando Rosetta…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing Rosetta…"
+          }
+        }
+      }
+    },
     "Instalando Steam…" : {
       "localizations" : {
         "en" : {
@@ -588,6 +778,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try anyway"
+          }
+        }
+      }
+    },
+    "Juegos de DirectX 12" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DirectX 12 games"
           }
         }
       }
@@ -662,6 +862,16 @@
         }
       }
     },
+    "La licencia de Apple permite usarlo para desarrollar, probar o evaluar juegos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple's license allows using it to develop, test or evaluate games."
+          }
+        }
+      }
+    },
     "Logro oculto" : {
       "localizations" : {
         "en" : {
@@ -688,6 +898,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Achievements · %lld of %lld"
+          }
+        }
+      }
+    },
+    "Los juegos de tu Steam de Mac ya están en Inicio." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The games from your Mac Steam are already in Home."
           }
         }
       }
@@ -742,6 +962,16 @@
         }
       }
     },
+    "Necesitan D3DMetal, que es de Apple y Unbound no puede incluir. Descarga «Evaluation environment for Windows games» con tu cuenta de Apple y Unbound hace el resto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They need D3DMetal, which is Apple's and Unbound can't include. Download “Evaluation environment for Windows games” with your Apple Account and Unbound does the rest."
+          }
+        }
+      }
+    },
     "No" : {
       "localizations" : {
         "en" : {
@@ -762,22 +992,32 @@
         }
       }
     },
-    "El tamaño de la carpeta lleva al menos 3 minutos sin cambiar. Puedes esperar o cancelar la instalación." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The folder size hasn’t changed for at least 3 minutes. You can wait or cancel the installation."
-          }
-        }
-      }
-    },
     "No se abrió %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ didn't open"
+          }
+        }
+      }
+    },
+    "No se pudo copiar D3DMetal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D3DMetal couldn't be copied"
+          }
+        }
+      }
+    },
+    "No se pudo descargar Wine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wine couldn't be downloaded"
           }
         }
       }
@@ -798,6 +1038,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t install %@"
+          }
+        }
+      }
+    },
+    "No se pudo instalar Rosetta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosetta couldn't be installed"
           }
         }
       }
@@ -992,6 +1242,16 @@
         }
       }
     },
+    "Revisa tu conexión e inténtalo otra vez." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and try again."
+          }
+        }
+      }
+    },
     "Rosetta 2" : {
       "localizations" : {
         "en" : {
@@ -1142,12 +1402,52 @@
         }
       }
     },
+    "También se instalará Rosetta, de Apple. Al empezar aceptas su licencia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple's Rosetta will be installed too. By getting started you accept its license."
+          }
+        }
+      }
+    },
+    "Tarda unos segundos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It takes a few seconds."
+          }
+        }
+      }
+    },
+    "Te damos la bienvenida a Unbound" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to Unbound"
+          }
+        }
+      }
+    },
     "Teclado" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keyboard"
+          }
+        }
+      }
+    },
+    "Todo listo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All set"
           }
         }
       }
@@ -1172,12 +1472,32 @@
         }
       }
     },
+    "Tus juegos de Windows y de Mac, en un solo sitio. Primero hay que descargar Wine, que es lo que abre los de Windows." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Windows and Mac games in one place. First, Unbound has to download Wine, which is what opens the Windows ones."
+          }
+        }
+      }
+    },
     "Unbound" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unbound"
+          }
+        }
+      }
+    },
+    "Unbound instala el Steam de Windows. Luego inicias sesión en su ventana." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbound installs Steam for Windows. Then you sign in in its window."
           }
         }
       }
@@ -1232,12 +1552,42 @@
         }
       }
     },
+    "Ya lo descargué" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already downloaded"
+          }
+        }
+      }
+    },
+    "Ya puedes borrar la descarga. Si Steam está abierto, Unbound te pedirá reiniciarlo al jugar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can delete the download now. If Steam is open, Unbound will ask you to restart it when you play."
+          }
+        }
+      }
+    },
     "el juego" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "the game"
+          }
+        }
+      }
+    },
+    "macOS está abriendo el disco. Unbound sigue cuando la aceptes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS is opening the disk. Unbound goes on once you accept it."
           }
         }
       }
@@ -1258,6 +1608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uninstall %@?"
+          }
+        }
+      }
+    },
+    "¿Tienes juegos en Steam?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do you have games on Steam?"
           }
         }
       }

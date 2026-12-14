@@ -69,6 +69,15 @@ public enum GameDetector {
         return steam.environment["WINEMSYNC"] == "1" && hasD3DMetal == d3dMetal ? .unbound : .foreign
     }
 
+    /// Whether something still runs on the Wine in `folder` or on its D3DMetal copy.
+    public static func isInUse(runtime folder: URL, in processes: [ProcessSnapshot]) -> Bool {
+        let roots = [folder.path + "/", folder.path + D3DMetal.copySuffix + "/"]
+        return processes.contains { process in
+            guard let libraries = process.environment["DYLD_FALLBACK_LIBRARY_PATH"] else { return false }
+            return roots.contains { libraries.contains($0) }
+        }
+    }
+
     private static func isSteamClient(_ p: ProcessSnapshot) -> Bool {
         guard let first = p.arguments.first?.lowercased().replacingOccurrences(of: "\\", with: "/") else { return false }
         return first.hasSuffix("steam/steam.exe") || first.contains("steam/steam.exe ")

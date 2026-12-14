@@ -11,7 +11,7 @@ public enum D3DMetalError: Error, Equatable {
 /// Wine looks in its own folder before any other, so Apple's files have to sit there. They go in
 /// a copy of Wine (a clone, so it takes almost no space) and the original keeps serving DXVK.
 public struct D3DMetal: Sendable {
-    private static let copySuffix = "+d3dmetal"
+    static let copySuffix = "+d3dmetal"
     private static let required = ["external/libd3dshared.dylib", "external/D3DMetal.framework", "wine/x86_64-unix/d3d12.so",
                                    "wine/x86_64-windows/d3d12.dll", "wine/x86_64-windows/d3d11.dll", "wine/x86_64-windows/dxgi.dll"]
 
@@ -103,7 +103,7 @@ public struct D3DMetal: Sendable {
         try? fm.removeItem(at: lib.appending(path: "wine/i386-windows/d3d11.dll"))
     }
 
-    private static func isLibrary(_ folder: URL) -> Bool {
+    static func isLibrary(_ folder: URL) -> Bool {
         required.allSatisfy { FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }
     }
 

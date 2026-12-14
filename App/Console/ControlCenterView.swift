@@ -2,7 +2,7 @@ import SwiftUI
 import UnboundCore
 
 /// The "+" menu: a bar that rises from the bottom over the dimmed art, with Unbound on the left
-/// and three large square buttons on the right: Inicio, Biblioteca, Salir de Unbound.
+/// and large square buttons on the right: Inicio, Biblioteca, DirectX 12 (until D3DMetal is there), Salir de Unbound.
 struct ControlCenterView: View {
     let dialog: Dialog
 
@@ -99,6 +99,7 @@ struct ControlCenterView: View {
         switch option {
         case .home: .iconHome
         case .library: .iconLibrary
+        case .directX12: .iconCube
         case .quit: .iconQuit
         default: nil
         }
@@ -108,6 +109,7 @@ struct ControlCenterView: View {
         switch option {
         case .home: Text("Inicio")
         case .library: Text("Biblioteca")
+        case .directX12: Text("DirectX 12")
         case .quit: Text("Salir de Unbound")
         default: Text(verbatim: "")
         }

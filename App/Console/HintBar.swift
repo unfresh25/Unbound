@@ -50,6 +50,10 @@ struct HintBar: View {
         case .failed: return [Hint(action: .confirm, label: "Volver")]
         case nil: break
         }
+        if model.setup.isShowing {
+            let waiting = model.setup.guide.map(\.options.isEmpty) ?? model.setup.screen.map(\.options.isEmpty) ?? true
+            return waiting ? [] : [Hint(action: .confirm, label: "Elegir")]
+        }
         return hints(for: model.navigator)
     }
 

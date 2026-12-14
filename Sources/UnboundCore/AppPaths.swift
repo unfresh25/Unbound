@@ -30,6 +30,8 @@ public struct AppPaths: Sendable, Equatable {
     public var achievementIcons: URL { root.appending(path: "AchievementIcons") }
     public var storeInfo: URL { root.appending(path: "StoreInfo") }
     public var libraryState: URL { root.appending(path: "library.json") }
+    /// Exists once the first-launch setup was finished or skipped.
+    public var setupDone: URL { root.appending(path: ".setup-done") }
 
     public func runtime(_ id: String) -> URL { runtimes.appending(path: id) }
     public func bottle(_ id: String) -> URL { bottles.appending(path: id) }

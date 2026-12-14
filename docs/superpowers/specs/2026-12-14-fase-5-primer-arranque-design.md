@@ -16,8 +16,12 @@
 - D3DMetal es solo de 64 bits: los juegos de 32 bits siguen con DXVK.
 - Los juegos de Steam heredan el entorno de Steam. Un Steam abierto con la otra capa cuenta como ajeno y Unbound ofrece reiniciarlo.
 
+**Vídeos**
+- El juego se caía también con D3DMetal, al abrir el vídeo de los logos: nuestro Wine no tenía GStreamer. La compilación 4 lo trae (`packaging/video.sh`).
+- Al cambiar la versión de Wine, la anterior sigue en uso hasta que la nueva está descargada y nada se ejecuta con la vieja; entonces se borra.
+
 **Falta comprobar, con las piezas de Apple (punto de decisión)**
-- Que el juego abre y se juega.
+- Que el juego se juega. Ya abre y llega a su primer menú.
 - Que Just Volleyball, Stardew Valley y Overcooked! 2 siguen yendo igual. Si alguno empeora, D3DMetal pasa a elegirse por juego en vez de ser el automático.
 
 **Pantalla guiada**

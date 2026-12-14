@@ -26,6 +26,8 @@ const ICONS = {
   "icon-library": "LibrariesIcon",
   "icon-home": "Home01Icon",
   "icon-add": "PlusSignIcon",
+  "icon-cube": "CubeIcon",
+  "icon-check": "CheckmarkCircle02Icon",
 };
 
 const [packageDir, catalog] = process.argv.slice(2);

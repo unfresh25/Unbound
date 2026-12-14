@@ -23,6 +23,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var dialog: Dialog?
     public private(set) var steamInstalled = true
     public private(set) var macSteamInstalled = false
+    /// The menu offers to add D3DMetal, while it isn't there.
+    public var offersDirectX12 = false
     public private(set) var antiCheat: Set<String> = []
     /// Games that come from Mac Steam.
     public private(set) var macGames: Set<String> = []
@@ -275,7 +277,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private func options(for kind: DialogKind) -> [DialogOption] {
         switch kind {
-        case .menu: [.home, .library, .quit]
+        case .menu: offersDirectX12 ? [.home, .library, .directX12, .quit] : [.home, .library, .quit]
         case .antiCheat: [.playAnyway, .cancel]
         case .opening: [.back]
         case .openFailed(let id): macApps.contains(id) || windowsGames.contains(id) ? [.back] : [.openSteam, .back]
@@ -510,6 +512,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case (.openSteam, .openFailed(let id)) where macGames.contains(id): .openMacSteam
         case (.openSteam, _): .openSteam
         case (.closeSteam, _), (.closeAnyway, _): .closeSteam
+        case (.directX12, _): .setUpD3DMetal
         case (.quit, _): .quit
         case (.playAnyway, .antiCheat(let id)), (.playAnyway, .foreignSteam(let id)): .forcePlay(id)
         case (.restartSteam, .foreignSteam(let id)): .restartSteamAndPlay(id)

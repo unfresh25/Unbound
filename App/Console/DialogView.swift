@@ -146,6 +146,7 @@ struct DialogView: View {
         switch option {
         case .home: "Inicio"
         case .library: "Biblioteca"
+        case .directX12: "DirectX 12"
         case .openSteam: "Abrir Steam"
         case .closeSteam: "Cerrar Steam"
         case .quit: "Salir de Unbound"

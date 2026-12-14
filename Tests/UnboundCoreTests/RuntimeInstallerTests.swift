@@ -74,6 +74,53 @@ import Testing
         #expect(status != 0)
     }
 
+    // MARK: - Updating
+
+    /// Installs a made-up runtime and returns its descriptor.
+    func installed(_ id: String, version: String, kind: RuntimeKind = .wine, with inst: RuntimeInstaller) async throws -> RuntimeDescriptor {
+        let (url, sha) = try Fixtures.makeTarball(rootSubpath: "wine", files: ["bin/wine"])
+        let d = RuntimeDescriptor(id: id, kind: kind, version: version, url: url, sha256: sha, rootSubpath: "wine")
+        _ = try await inst.install(d) { _ in }
+        return d
+    }
+
+    /// After an Unbound update pins a newer Wine, games keep opening with the one already there.
+    @Test func findsTheNewestEarlierVersion() async throws {
+        let paths = AppPaths.temp()
+        let inst = RuntimeInstaller(paths: paths, downloader: FakeDownloader(), runner: SystemProcessRunner())
+        let pinned = RuntimeDescriptor(id: "wine-11", kind: .wine, version: "11", url: URL(filePath: "/none"), sha256: "x", rootSubpath: "wine")
+        #expect(await inst.earlierRoot(than: pinned) == nil)
+        _ = try await installed("wine-9", version: "9", with: inst)
+        _ = try await installed("wine-10", version: "10", with: inst)
+        _ = try await installed("dxvk-99", version: "99", kind: .dxvk, with: inst)
+        #expect(await inst.earlierRoot(than: pinned) == paths.runtime("wine-10").appending(path: "wine"))
+    }
+
+    @Test func removesEarlierVersionsNothingIsUsing() async throws {
+        let paths = AppPaths.temp()
+        let inst = RuntimeInstaller(paths: paths, downloader: FakeDownloader(), runner: SystemProcessRunner())
+        for v in ["9", "10"] { _ = try await installed("wine-\(v)", version: v, with: inst) }
+        _ = try await installed("dxvk-1", version: "1", kind: .dxvk, with: inst)
+        let pinned = try await installed("wine-11", version: "11", with: inst)
+        for id in ["wine-9+d3dmetal", "wine-11+d3dmetal"] {
+            try FileManager.default.createDirectory(at: paths.runtime(id), withIntermediateDirectories: true)
+        }
+        let busy = paths.runtime("wine-10")
+        await inst.removeEarlierVersions(than: pinned) { $0 == busy }
+        let left = try FileManager.default.contentsOfDirectory(atPath: paths.runtimes.path).sorted()
+        #expect(left == ["dxvk-1", "wine-10", "wine-11", "wine-11+d3dmetal"])
+    }
+
+    /// While the pinned version isn't there, the earlier one is all there is.
+    @Test func keepsEarlierVersionsUntilThePinnedOneIsInstalled() async throws {
+        let paths = AppPaths.temp()
+        let inst = RuntimeInstaller(paths: paths, downloader: FakeDownloader(), runner: SystemProcessRunner())
+        _ = try await installed("wine-10", version: "10", with: inst)
+        let pinned = RuntimeDescriptor(id: "wine-11", kind: .wine, version: "11", url: URL(filePath: "/none"), sha256: "x", rootSubpath: "wine")
+        await inst.removeEarlierVersions(than: pinned) { _ in false }
+        #expect(FileManager.default.fileExists(atPath: paths.runtime("wine-10").path))
+    }
+
     @Test func pinnedRuntimes() {
         #expect(Runtimes.wine.id == "wine-cx-26.3.0-3")
         #expect(Runtimes.wine.url.absoluteString == "https://github.com/unfresh25/Unbound/releases/download/wine-cx-26.3.0-3/wine-cx-26.3.0-3-macos-x64.tar.xz")

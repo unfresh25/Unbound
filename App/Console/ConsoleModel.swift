@@ -39,9 +39,14 @@ final class ConsoleModel {
     private(set) var gameInstallCancelling = false
 
     let input = InputController()
+    /// The first-launch setup and the D3DMetal guide.
+    let setup: SetupModel
 
-    @ObservationIgnored let paths = AppPaths.standard
-    @ObservationIgnored private let runner = SystemProcessRunner()
+    @ObservationIgnored let paths: AppPaths
+    @ObservationIgnored private let runner: SystemProcessRunner
+    @ObservationIgnored private lazy var runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
+    /// Downloads a newer Wine while the console runs on the one already here.
+    @ObservationIgnored private var wineUpdate: Task<Void, Never>?
     @ObservationIgnored private var wine: WineInstallation?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var playTask: Task<Void, Never>?
@@ -90,6 +95,10 @@ final class ConsoleModel {
     @ObservationIgnored private var screensAsleep = false
 
     init() {
+        paths = .standard
+        runner = SystemProcessRunner()
+        setup = SetupModel(paths: paths, runner: runner)
+        setup.console = self
         input.onAction = { [weak self] action in self?.handle(action) }
         input.onAnyInput = { [weak self] in self?.noteInput() }
         let center = NotificationCenter.default
@@ -150,19 +159,20 @@ final class ConsoleModel {
 
     /// Finds Steam, reads the library and keeps it fresh while Steam changes its files.
     func start() async {
-        let installer = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
-        wine = await installedWine(installer)
+        wine = await installedWine()
         await removeUnfinishedInstalls()
         await locateSteam()
         reloadLibrary(refreshingStore: true)
+        setup.startIfNeeded(hasSteam: steam != nil, hasGames: items.contains(where: \.isWindowsGame))
+        updateWine()
         watchLibrary()
         if NSApp.isActive, idleTask == nil { startIdleClock() }
     }
 
     /// The installed Wine, with its D3DMetal copy when the owner added D3DMetal. If that copy can't
     /// be made (a full disk), games still run on DXVK.
-    private func installedWine(_ installer: RuntimeInstaller) async -> WineInstallation? {
-        guard let root = await installer.installedRoot(Runtimes.wine) else { return nil }
+    private func installedWine() async -> WineInstallation? {
+        guard let root = await wineRoot() else { return nil }
         let plain = WineInstallation(root: root)
         do {
             return try await Self.prepare(plain, with: D3DMetal(paths: paths))
@@ -170,6 +180,69 @@ final class ConsoleModel {
             log.error("D3DMetal copy of Wine failed: \(String(describing: error), privacy: .public)")
             return plain
         }
+    }
+
+    /// The Wine this Unbound asks for. An earlier one stands in until it's downloaded, and while
+    /// something still runs on it: two versions mustn't share a bottle.
+    private func wineRoot() async -> URL? {
+        let pinned = await runtimes.installedRoot(Runtimes.wine)
+        let processes = await Self.processes()
+        if let earlier = await runtimes.earlierRoot(than: Runtimes.wine),
+           pinned == nil || GameDetector.isInUse(runtime: earlier.deletingLastPathComponent(), in: processes) {
+            return earlier
+        }
+        await runtimes.removeEarlierVersions(than: Runtimes.wine) { GameDetector.isInUse(runtime: $0, in: processes) }
+        return pinned
+    }
+
+    @concurrent
+    private nonisolated static func processes() async -> [ProcessSnapshot] {
+        SystemProcessLister().snapshot()
+    }
+
+    /// After an update of Unbound that brings a newer Wine, downloads it behind the console. Games
+    /// use it from the next launch.
+    private func updateWine() {
+        guard wine != nil, wineUpdate == nil else { return }
+        wineUpdate = Task {
+            guard await runtimes.installedRoot(Runtimes.wine) == nil else { return }
+            do {
+                _ = try await runtimes.install(Runtimes.wine) { _ in }
+                flash(String(localized: "Hay un Wine nuevo. Se usará la próxima vez que abras Unbound."))
+            } catch {
+                guard !Task.isCancelled else { return }
+                log.error("Wine update failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    /// Wine and DXVK, for an install that needs them now: the download behind the console steps
+    /// aside, because both would write the same file.
+    private var prepareRuntimes: SteamInstaller.PrepareRuntimes {
+        let runtimes = runtimes, update = wineUpdate
+        return { progress in
+            update?.cancel()
+            await update?.value
+            return try await SteamInstaller.runtimes(runtimes)(progress)
+        }
+    }
+
+    /// For the first-launch setup. False when it failed.
+    func installRuntimes(progress: @escaping @Sendable (Double) -> Void) async -> Bool {
+        do {
+            _ = try await prepareRuntimes(progress)
+            wine = await installedWine()
+            return true
+        } catch {
+            log.error("runtimes install failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+
+    /// The owner just added D3DMetal: games use it from now on.
+    func d3dMetalAdded() async {
+        wine = await installedWine()
+        updateNavigator()
     }
 
     @concurrent
@@ -237,6 +310,7 @@ final class ConsoleModel {
 
     private func updateNavigator() {
         libraryLoaded = true
+        navigator.offersDirectX12 = !D3DMetal(paths: paths).isInstalled
         navigator.update(
             tabs: Library.homeTabs(items, genres: storeInfo.mapValues(\.genres)),
             library: Library.grid(items).map(\.id),
@@ -300,6 +374,10 @@ final class ConsoleModel {
             handleGameInstallScreen(action)
             return
         }
+        if setup.isShowing {
+            setup.handle(action)
+            return
+        }
         let confirmingDownloadClose = navigator.dialog?.kind == .closeSteamWhileDownloading
         let command = navigator.handle(action)
         syncPageAchievements()
@@ -310,6 +388,11 @@ final class ConsoleModel {
     }
 
     // MARK: - Clicks
+
+    func chooseSetupOption(_ index: Int) {
+        noteInput()
+        setup.choose(index)
+    }
 
     func focusDialog(_ index: Int) {
         noteInput()
@@ -420,7 +503,7 @@ final class ConsoleModel {
     private var idleTrailer: URL? {
         guard navigator.screen == .home, navigator.page == nil, navigator.dialog == nil,
               let item = focusedItem, NSApp.isActive, !tracker.isWatching,
-              !isInstallingSteam, gameInstall == nil, !isQuitting else { return nil }
+              !isInstallingSteam, gameInstall == nil, !setup.isShowing, !isQuitting else { return nil }
         guard let trailer = item.storeAppID.flatMap({ storeInfo[$0] })?.trailer, !failedTrailers.contains(trailer) else { return nil }
         return trailer
     }
@@ -543,6 +626,8 @@ final class ConsoleModel {
                     pendingRestart = nil
                     try await play(id, checkSteam: false)
                 }
+            case .setUpD3DMetal:
+                setup.showGuide()
             case .quit:
                 NSApp.terminate(nil)
             case .installSteam:
@@ -781,9 +866,8 @@ final class ConsoleModel {
         guard steam == nil, installStep == nil else { return }
         installFailed = false
         installStep = .preparing(0)
-        let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
         let installer = SteamInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner,
-                                       prepareRuntimes: SteamInstaller.runtimes(runtimes))
+                                       prepareRuntimes: prepareRuntimes)
         do {
             let install = try await installer.install { [weak self] step in
                 Task { @MainActor in
@@ -792,8 +876,9 @@ final class ConsoleModel {
                 }
             }
             installStep = nil
-            wine = await installedWine(runtimes)
+            wine = await installedWine()
             steam = install
+            setup.steamInstalled()
             artworkResolver = makeArtworkResolver()
             reloadLibrary()
             watchLibrary()
@@ -809,7 +894,6 @@ final class ConsoleModel {
     /// Quitting mid-install: stop the installer's Wine and remove the half-made bottle,
     /// so nothing keeps running and the next launch starts clean.
     func abandonSteamInstall() async {
-        let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
         guard let root = await runtimes.installedRoot(Runtimes.wine) else { return }
         let bottles = BottleManager(paths: paths, wine: WineInstallation(root: root), runner: runner)
         let list = (try? await bottles.list()) ?? []
@@ -841,7 +925,7 @@ final class ConsoleModel {
     /// Installs a Windows game from `url` behind the install screen. One at a time, and never
     /// while Steam installs.
     func startGameInstall(_ url: URL) {
-        guard gameInstall == nil, !isInstallingSteam, let file = InstallerScanner.file(at: url) else { return }
+        guard gameInstall == nil, !isInstallingSteam, !setup.isShowing, let file = InstallerScanner.file(at: url) else { return }
         navigator.dismissDialog()
         gameInstall = .working(name: file.name, step: .preparing(0))
         gameInstallCancelling = false
@@ -852,10 +936,7 @@ final class ConsoleModel {
                     Task { @MainActor in self.showInstallStep(step) }
                 }
                 // The install may have brought Wine for the first time.
-                if wine == nil {
-                    let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
-                    wine = await installedWine(runtimes)
-                }
+                if wine == nil { wine = await installedWine() }
                 // A cancel that came while the installer was finishing: the game goes too.
                 if gameInstallCancelling || Task.isCancelled {
                     if case .installed(let installed) = outcome { await installer.abandon(bottleID: installed.bottleID) }
@@ -935,7 +1016,7 @@ final class ConsoleModel {
 
     /// Accepts installers dropped on the console; false for anything else.
     func dropInstaller(_ urls: [URL]) -> Bool {
-        guard let url = urls.first(where: { InstallerScanner.file(at: $0) != nil }), gameInstall == nil, !isInstallingSteam else {
+        guard let url = urls.first(where: { InstallerScanner.file(at: $0) != nil }), gameInstall == nil, !isInstallingSteam, !setup.isShowing else {
             return false
         }
         noteInput()
@@ -985,8 +1066,7 @@ final class ConsoleModel {
     }
 
     private var gameInstaller: GameInstaller {
-        let runtimes = RuntimeInstaller(paths: paths, downloader: URLSessionDownloader(), runner: runner)
-        return GameInstaller(paths: paths, runner: runner, prepareRuntimes: SteamInstaller.runtimes(runtimes))
+        GameInstaller(paths: paths, runner: runner, prepareRuntimes: prepareRuntimes)
     }
 
     // MARK: - Collaborators

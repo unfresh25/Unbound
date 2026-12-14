@@ -23,6 +23,10 @@ struct ConsoleRootView: View {
         .overlay { page }
         .overlay { DialogLayer() }
         .overlay {
+            if model.setup.isShowing { SetupView().transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.setup.isShowing)
+        .overlay {
             if model.isInstallingSteam { InstallSteamView().transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.2), value: model.isInstallingSteam)

@@ -188,6 +188,16 @@ import Testing
         #expect(missing.dialog?.options == [.home, .library, .quit])
     }
 
+    @Test func menuOffersDirectX12UntilD3DMetalIsThere() {
+        var nav = navigator()
+        nav.offersDirectX12 = true
+        press(&nav, .menu)
+        #expect(nav.dialog?.options == [.home, .library, .directX12, .quit])
+        press(&nav, .right)
+        #expect(nav.handle(.confirm) == .setUpD3DMetal)
+        #expect(nav.dialog == nil)
+    }
+
     @Test func menuHomeClosesPageAndLeavesLibrary() {
         var nav = navigator()
         openLibrary(&nav)

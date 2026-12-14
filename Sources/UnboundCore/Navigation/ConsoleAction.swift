@@ -80,6 +80,8 @@ public enum DialogKind: Sendable, Equatable {
 public enum DialogOption: Sendable, Equatable {
     case home, library
     case openSteam, closeSteam, quit
+    /// Adding Apple's D3DMetal, for DirectX 12 games.
+    case directX12
     case playAnyway, cancel, back
     case restartSteam, closeAnyway
     /// An installer of the `addGame` panel, by its place in the list.
@@ -118,6 +120,8 @@ public enum ConsoleCommand: Sendable, Equatable {
     case closeMacSteam
     /// Play the game's other copy (Windows instead of Mac, or back).
     case switchCopy(String)
+    /// Show how to add D3DMetal.
+    case setUpD3DMetal
     case quit
     case dismissOpening
     /// Look for installers to offer.

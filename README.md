@@ -16,7 +16,7 @@ App libre para jugar juegos de Windows en Macs con Apple Silicon, con una biblio
 - Mac con Apple Silicon y macOS 15 o posterior.
 - Rosetta 2.
 
-Unbound descarga por su cuenta Wine y DXVK.
+Unbound instala por su cuenta Wine y DXVK, y Rosetta si falta.
 
 ## Qué juegos funcionan
 
@@ -32,19 +32,13 @@ Los vídeos de los juegos (logos, escenas) se reproducen con GStreamer y FFmpeg,
 
 ### D3DMetal, para DirectX 12
 
-D3DMetal es de Apple. Unbound no lo incluye ni lo descarga: lo bajas tú y aceptas su licencia.
+D3DMetal es de Apple. Unbound no lo incluye ni lo descarga: lo bajas tú y aceptas su licencia. Unbound te guía la primera vez que lo abres, y también desde el menú, en «DirectX 12»:
 
-1. Entra en [developer.apple.com/games/game-porting-toolkit](https://developer.apple.com/games/game-porting-toolkit/) y descarga «Evaluation environment for Windows games». Hace falta un Apple Account.
-2. Abre el `.dmg` y acepta la licencia.
-3. Desde la carpeta del proyecto, con el nombre del volumen que se abrió:
+1. Abre la [página de Apple](https://developer.apple.com/games/game-porting-toolkit/) y descarga «Evaluation environment for Windows games». Hace falta un Apple Account.
+2. Cuando termina, Unbound abre el disco y macOS te muestra la licencia.
+3. Si la aceptas, Unbound copia D3DMetal y expulsa el disco.
 
-   ```sh
-   swift run unbound d3dmetal install "/Volumes/Evaluation environment for Windows games 4.0 beta 4"
-   ```
-
-4. Cierra el Steam de Windows y Unbound, y vuelve a abrirlos.
-
-Para quitarlo: `swift run unbound d3dmetal remove`. Los juegos vuelven a DXVK.
+Si Steam estaba abierto, Unbound te pide reiniciarlo al jugar. Para quitar D3DMetal: `swift run unbound d3dmetal remove`; los juegos vuelven a DXVK.
 
 La licencia de Apple permite usar D3DMetal para desarrollar, probar o evaluar videojuegos, y no permite redistribuirlo. Léela antes de instalarlo.
 

@@ -224,4 +224,17 @@ extension GameDetectorTests {
         let snap = [process([#"C:\Games\The Last Spell\UnityCrashHandler64.exe"#, "--attach"], prefix: prefix.path)]
         #expect(!GameDetector.isRunning(gameFolder: "Games/The Last Spell", prefix: prefix, in: snap))
     }
+
+    /// Wine rewrites its arguments, so what tells which Wine a process runs on is its environment.
+    @Test func knowsWhichWineIsInUse() {
+        let folder = URL(filePath: "/U/Runtimes/wine-1")
+        func running(_ lib: String) -> [ProcessSnapshot] {
+            [ProcessSnapshot(pid: 1, arguments: [#"C:\windows\system32\services.exe"#],
+                             environment: ["DYLD_FALLBACK_LIBRARY_PATH": "\(lib):/usr/lib"])]
+        }
+        #expect(GameDetector.isInUse(runtime: folder, in: running("/U/Runtimes/wine-1/wine/lib")))
+        #expect(GameDetector.isInUse(runtime: folder, in: running("/U/Runtimes/wine-1+d3dmetal/wine/lib")))
+        #expect(!GameDetector.isInUse(runtime: folder, in: running("/U/Runtimes/wine-10/wine/lib")))
+        #expect(!GameDetector.isInUse(runtime: folder, in: []))
+    }
 }

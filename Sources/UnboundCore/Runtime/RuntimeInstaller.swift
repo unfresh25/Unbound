@@ -67,6 +67,41 @@ public actor RuntimeInstaller {
         return root
     }
 
+    // MARK: - Updating
+
+    /// The newest other version of this kind of runtime already here: what to use after an update
+    /// of Unbound pins a newer one, until that one is downloaded.
+    public func earlierRoot(than d: RuntimeDescriptor) -> URL? {
+        others(than: d)
+            .max { $0.version.compare($1.version, options: .numeric) == .orderedAscending }
+            .map { paths.runtime($0.id).appending(path: $0.rootSubpath) }
+    }
+
+    /// Deletes the other versions of this kind of runtime, with their D3DMetal copies, once `d` is
+    /// installed. `isInUse` is asked for each one's folder; those stay for another time.
+    public func removeEarlierVersions(than d: RuntimeDescriptor, isInUse: @Sendable (URL) -> Bool) {
+        guard installedRoot(d) != nil else { return }
+        for old in others(than: d) where !isInUse(paths.runtime(old.id)) {
+            for id in [old.id, old.id + D3DMetal.copySuffix] {
+                try? FileManager.default.removeItem(at: paths.runtime(id))
+            }
+        }
+    }
+
+    /// The installed runtimes of the same kind as `d` that aren't `d`.
+    private func others(than d: RuntimeDescriptor) -> [RuntimeDescriptor] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: paths.runtimes.path)) ?? []
+        return names.compactMap { name in
+            guard name != d.id, !name.hasPrefix("."), !name.hasSuffix(D3DMetal.copySuffix),
+                  let data = try? Data(contentsOf: paths.runtime(name).appending(path: Self.markerName)),
+                  let marker = try? JSONDecoder().decode(RuntimeDescriptor.self, from: data),
+                  marker.id == name, marker.kind == d.kind,
+                  FileManager.default.fileExists(atPath: paths.runtime(name).appending(path: marker.rootSubpath).path)
+            else { return nil }
+            return marker
+        }
+    }
+
     static func sha256(of url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
