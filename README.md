@@ -32,7 +32,7 @@ Depende de cada juego. A grandes rasgos:
 
 | El juego usa | Cómo se ejecuta |
 |---|---|
-| DirectX 9 | DXVK |
+| DirectX 9 | El propio Wine (WineD3D) |
 | DirectX 10 y 11 | DXVK. Los de DirectX 11 de 64 bits usan D3DMetal si lo añades |
 | DirectX 12 | Necesita D3DMetal |
 

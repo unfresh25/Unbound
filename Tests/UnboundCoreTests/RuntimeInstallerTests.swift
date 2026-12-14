@@ -122,9 +122,9 @@ import Testing
     }
 
     @Test func pinnedRuntimes() {
-        #expect(Runtimes.wine.id == "wine-cx-26.3.0-3")
-        #expect(Runtimes.wine.url.absoluteString == "https://github.com/unfresh25/Unbound/releases/download/wine-cx-26.3.0-3/wine-cx-26.3.0-3-macos-x64.tar.xz")
-        #expect(Runtimes.wine.sha256 == "80941e98ceac83c3e40e88642515b741cd7bcfeb343e5f0f8d7c72814fbfbf0d")
+        #expect(Runtimes.wine.id == "wine-cx-26.3.0-4")
+        #expect(Runtimes.wine.url.absoluteString == "https://github.com/unfresh25/Unbound/releases/download/wine-cx-26.3.0-4/wine-cx-26.3.0-4-macos-x64.tar.xz")
+        #expect(Runtimes.wine.sha256 == "91115404ca04f430e86473f44c887e574263f51a848d4c8a4774c6bbdca08a66")
         #expect(Runtimes.wine.rootSubpath == "wine")
         #expect(Runtimes.dxvk.sha256 == "acd1520ad105d8ef124a09c8e11a259a5dc8bdc565ad18e0e52693f9807b2477")
         #expect(Runtimes.dxvk.rootSubpath == "dxvk-macOS-async-v1.10.3-20230507-repack")

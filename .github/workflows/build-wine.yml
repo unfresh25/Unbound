@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Create a GitHub release with the result"
+        description: "Create a GitHub release with the result (only from main: GitHub refuses a tag on a branch that changes workflows)"
         type: boolean
         default: false
 

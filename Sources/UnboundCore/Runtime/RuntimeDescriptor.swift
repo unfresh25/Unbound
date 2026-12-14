@@ -28,11 +28,11 @@ public enum Runtimes {
     /// Wine built from CrossOver 26.3.0's sources plus `patches/wine/`
     /// (see `.github/workflows/build-wine.yml`).
     public static let wine = RuntimeDescriptor(
-        id: "wine-cx-26.3.0-3",
+        id: "wine-cx-26.3.0-4",
         kind: .wine,
-        version: "cx-26.3.0-3",
-        url: URL(string: "https://github.com/unfresh25/Unbound/releases/download/wine-cx-26.3.0-3/wine-cx-26.3.0-3-macos-x64.tar.xz")!,
-        sha256: "80941e98ceac83c3e40e88642515b741cd7bcfeb343e5f0f8d7c72814fbfbf0d",
+        version: "cx-26.3.0-4",
+        url: URL(string: "https://github.com/unfresh25/Unbound/releases/download/wine-cx-26.3.0-4/wine-cx-26.3.0-4-macos-x64.tar.xz")!,
+        sha256: "91115404ca04f430e86473f44c887e574263f51a848d4c8a4774c6bbdca08a66",
         rootSubpath: "wine"
     )
 
