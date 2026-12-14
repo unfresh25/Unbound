@@ -19,6 +19,11 @@ public enum WineEnvironment {
         // SIP strips DYLD_* when a protected binary (/bin/sh, env, nohup…) is in the launch
         // chain, so Wine must be exec'd directly.
         env["DYLD_FALLBACK_LIBRARY_PATH"] = root.appending(path: "lib").path + ":/usr/lib"
+        // Games' videos: GStreamer looks for its plugins only inside this Wine, never in a copy
+        // installed on the Mac, and keeps its index in the bottle.
+        env["GST_PLUGIN_SYSTEM_PATH_1_0"] = root.appending(path: "lib/gstreamer/gstreamer-1.0").path
+        env["GST_REGISTRY_1_0"] = prefix.appending(path: "gstreamer-registry.bin").path
+        env["GST_REGISTRY_FORK"] = "no"
         // Never start Wine's crash debugger: a crash loop once spawned thousands of
         // winedbg processes and froze the Mac. A crashing program just exits.
         var overrides = [crashDebuggerOff]

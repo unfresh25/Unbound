@@ -31,6 +31,18 @@ import Testing
         #expect(env["LANG"] == nil)  // Wine reads the Mac's language itself
     }
 
+    /// Games' videos go through GStreamer, whose plugins come inside Wine. Without them a game
+    /// that can't open its intro video may crash, as Monster Hunter Rise did.
+    @Test func videoPluginsComeFromTheSameWineAsTheGame() {
+        let w = WineInstallation(root: URL(filePath: "/R/wine"), d3dMetalRoot: URL(filePath: "/R/metal/wine"))
+        let dxvk = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .dxvk, base: [:])
+        #expect(dxvk["GST_PLUGIN_SYSTEM_PATH_1_0"] == "/R/wine/lib/gstreamer/gstreamer-1.0")
+        #expect(dxvk["GST_REGISTRY_1_0"] == "/B/x/gstreamer-registry.bin")
+        #expect(dxvk["GST_REGISTRY_FORK"] == "no")
+        let metal = WineEnvironment.make(wine: w, prefix: URL(filePath: "/B/x"), backend: .d3dMetal, base: [:])
+        #expect(metal["GST_PLUGIN_SYSTEM_PATH_1_0"] == "/R/metal/wine/lib/gstreamer/gstreamer-1.0")
+    }
+
     @Test func wined3dEnvironment() {
         let env = WineEnvironment.make(wine: .fake, prefix: URL(filePath: "/B/x"), backend: .wined3d, base: ["LANG": "en_US.UTF-8"])
         #expect(env["WINEDLLOVERRIDES"] == "winedbg.exe=d;d3d9,d3d10core,d3d11,dxgi=b;d3d12,d3d12core=")

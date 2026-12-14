@@ -45,7 +45,22 @@ Taken unmodified from Gcenx's macOS Wine 11.23 build (https://github.com/Gcenx/m
 | libinotify-kqueue (`libinotify`) | MIT | https://github.com/libinotify-kqueue/libinotify-kqueue |
 | MacPorts legacy support | MIT / APSL | https://github.com/macports/macports-legacy-support |
 
-To get the exact source a library was built from, use the MacPorts port of the same name at the version shipped in Gcenx's release. If you need a copy of any LGPL source and can't find it, open an issue at https://github.com/unfresh25/Unbound and we'll provide it.
+To get the exact source a library in this table was built from, use the MacPorts port of the same name at the version shipped in Gcenx's release. If you need a copy of any LGPL source and can't find it, open an issue at https://github.com/unfresh25/Unbound and we'll provide it.
+
+## Video playback in `lib/gstreamer/`
+
+`packaging/video.sh`, at the release's commit, lists every package with its version and checksum. FFmpeg is compiled there from unmodified source, attached to the same release, with only LGPL decoders (no GPL or non-free parts). The rest are unmodified conda-forge builds; each one's recipe and source are at `https://github.com/conda-forge/<package>-feedstock`.
+
+| Library | License | Source |
+|---|---|---|
+| GStreamer, its base, good and bad plugins, and gst-libav | LGPL 2.1+ (parts LGPL 2.0+) | https://gstreamer.freedesktop.org |
+| FFmpeg (`libav*`, `libsw*`) | LGPL 2.1+ | https://ffmpeg.org |
+| GLib | LGPL 2.1+ | https://gitlab.gnome.org/GNOME/glib |
+| GNU gettext (`libintl`), GNU libiconv | LGPL 2.1+ | https://www.gnu.org/software/ |
+| PCRE2 | BSD-3-Clause | https://github.com/PCRE2Project/pcre2 |
+| libffi | MIT | https://sourceware.org/libffi/ |
+| zlib | zlib License | https://zlib.net |
+| bzip2 | bzip2 License | https://sourceware.org/bzip2/ |
 
 ## In the Unbound app
 

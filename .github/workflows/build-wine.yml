@@ -2,7 +2,8 @@ name: Build Wine (CrossOver sources)
 
 # Builds an x86_64 Wine from CodeWeavers' CrossOver sources on an Apple Silicon runner under
 # Rosetta. Homebrew only supplies arch-independent headers and build tools; the x86_64 runtime
-# libraries (FreeType, GnuTLS, SDL2, MoltenVK…) come from Gcenx's pinned Wine 11.23 build.
+# libraries (FreeType, GnuTLS, SDL2, MoltenVK…) come from Gcenx's pinned Wine 11.23 build, and
+# video playback (GStreamer, FFmpeg) from packaging/video.sh.
 
 on:
   push:
@@ -22,7 +23,7 @@ env:
   LIBS_SHA256: "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63"
   MINGW_URL: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-macos-universal.tar.xz"
   MINGW_SHA256: "cbf33e0d169989c45f250c01e22f6db85471def1c53474a9b408419de2f2e4fa"
-  BUILD_REV: "3"
+  BUILD_REV: "4"
   # Versions and hashes CrossOver 26.3 expects (dlls/appwiz.cpl/addons.c).
   MONO_VERSION: "10.4.1"
   MONO_SHA256: "071f4b2887e1c97a11d791ff3d65be9429eed6dec4c2708888bfd546ba358e23"
@@ -42,7 +43,7 @@ jobs:
       - name: Tools and headers
         run: |
           softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
-          brew install bison freetype gnutls sdl2
+          brew install bison freetype gnutls sdl2 glib nasm zstd
           fetch() { curl -fsSL -A "Mozilla/5.0" -o "$2" "$1"; echo "$3  $2" | shasum -a 256 -c -; }
           fetch "https://media.codeweavers.com/pub/crossover/source/crossover-sources-${CX_VERSION}.tar.gz" cx.tar.gz "$CX_SHA256"
           fetch "$LIBS_URL" libs.tar.xz "$LIBS_SHA256"
@@ -55,6 +56,8 @@ jobs:
           tar -xJf libs.tar.xz -C deps/libs
           ln -s "$PWD/deps/libs/Wine Staging.app/Contents/Resources/wine/lib" deps/x64lib  # no spaces in -L paths
           echo "GL=$PWD/deps/x64lib" >> "$GITHUB_ENV"
+          packaging/video.sh prepare deps/video
+          echo "GST=$PWD/deps/video/root" >> "$GITHUB_ENV"
 
       - name: Configure (x86_64 under Rosetta)
         working-directory: sources/wine
@@ -77,12 +80,14 @@ jobs:
               FREETYPE_CFLAGS="-I$HB/include/freetype2" FREETYPE_LIBS="-L$GL -lfreetype" \
               GNUTLS_CFLAGS="-I$HB/include" GNUTLS_LIBS="-L$GL -lgnutls" \
               SDL2_CFLAGS="-I$HB/include/SDL2" SDL2_LIBS="-L$GL -lSDL2" \
+              GSTREAMER_CFLAGS="-I$GST/include/gstreamer-1.0 -I$GST/include/glib-2.0 -I$GST/lib/glib-2.0/include" \
+              GSTREAMER_LIBS="-L$GST/lib -lgstvideo-1.0 -lgstaudio-1.0 -lgsttag-1.0 -lgstbase-1.0 -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0 -Wl,-rpath,@loader_path/../../gstreamer" \
               --prefix=/ \
               --enable-archs=i386,x86_64 \
               --disable-tests --disable-winebth_sys \
-              --with-mingw --with-coreaudio --with-freetype --with-gnutls --with-sdl --with-vulkan --with-opencl \
+              --with-mingw --with-coreaudio --with-freetype --with-gnutls --with-sdl --with-vulkan --with-opencl --with-gstreamer \
               --without-alsa --without-capi --without-cups --without-dbus --without-ffmpeg --without-gettext \
-              --without-gettextpo --without-gphoto --without-gssapi --without-gstreamer --without-inotify \
+              --without-gettextpo --without-gphoto --without-gssapi --without-inotify \
               --without-krb5 --without-netapi --without-opengl --without-oss --without-pcap --without-pcsclite \
               --without-pulse --without-sane --without-udev --without-usb --without-v4l2 --without-wayland --without-x
           '
@@ -102,6 +107,7 @@ jobs:
           # install also builds import libs, which needs llvm-mingw's dlltool on PATH
           arch -x86_64 /bin/bash -c 'export PATH="$(brew --prefix bison)/bin:$PATH:'"$PWD"'/deps/mingw/bin"; make -C sources/wine/build install DESTDIR="'"$OUT"'"' >/dev/null
           for f in "$GL"/*.dylib; do cp -a "$f" "$OUT/lib/"; done
+          packaging/video.sh bundle deps/video "$OUT"
           # Mono and Gecko installers, so bottles get .NET and MSHTML without a download prompt.
           fetch() { curl -fsSL -o "$2" "$1"; echo "$3  $2" | shasum -a 256 -c -; }
           mkdir -p "$OUT/share/wine/mono" "$OUT/share/wine/gecko"
@@ -150,6 +156,13 @@ jobs:
           test -d "$WINEPREFIX/drive_c/windows/mono" || { echo "::error::Mono was not installed"; exit 1; }
           "$OUT/bin/wine" cmd /c echo unbound-ok | tee out.txt
           grep -q unbound-ok out.txt
+          # Video: the plugins must load inside Wine and offer H.264 and WMV decoders.
+          export GST_PLUGIN_SYSTEM_PATH_1_0="$OUT/lib/gstreamer/gstreamer-1.0" GST_REGISTRY_1_0="$RUNNER_TEMP/gst.bin" GST_REGISTRY_FORK=no
+          deps/mingw/bin/x86_64-w64-mingw32-clang -o "$RUNNER_TEMP/video-check.exe" packaging/video-check.c
+          "$OUT/bin/wine" "$RUNNER_TEMP/video-check.exe" || { echo "::error::video: GStreamer did not start"; exit 1; }
+          for decoder in avdec_h264 avdec_wmv3 avdec_aac qtdemux; do
+            grep -aq "$decoder" "$GST_REGISTRY_1_0" || { echo "::error::video: $decoder missing"; exit 1; }
+          done
           "$OUT/bin/wineserver" -k || true
 
       - name: Release
@@ -159,6 +172,6 @@ jobs:
         run: |
           TAG="wine-cx-${CX_VERSION}-${BUILD_REV}"
           cp cx.tar.gz "crossover-sources-${CX_VERSION}.tar.gz"  # corresponding source (LGPL)
-          gh release create "$TAG" "$ASSET" "$ASSET.sha256" "crossover-sources-${CX_VERSION}.tar.gz" --target "$GITHUB_SHA" \
+          gh release create "$TAG" "$ASSET" "$ASSET.sha256" "crossover-sources-${CX_VERSION}.tar.gz" deps/video/ffmpeg-*.tar.xz --target "$GITHUB_SHA" \
             --title "Wine (CrossOver ${CX_VERSION}) build ${BUILD_REV}" \
-            --notes "Wine compiled from CodeWeavers' CrossOver ${CX_VERSION} sources (LGPL), attached here as crossover-sources-${CX_VERSION}.tar.gz (sha256 ${CX_SHA256}), plus Unbound's patches in patches/wine/ at this release's commit. Includes Wine Mono ${MONO_VERSION} and Wine Gecko ${GECKO_VERSION} installers. Licenses: COPYING.LIB and THIRD_PARTY_LICENSES.md inside the archive. Bundled x86_64 libraries come from Gcenx's Wine 11.23 build (${LIBS_URL}). Recipe: .github/workflows/build-wine.yml. Does not include D3DMetal."
+            --notes "Wine compiled from CodeWeavers' CrossOver ${CX_VERSION} sources (LGPL), attached here as crossover-sources-${CX_VERSION}.tar.gz (sha256 ${CX_SHA256}), plus Unbound's patches in patches/wine/ at this release's commit. Includes Wine Mono ${MONO_VERSION} and Wine Gecko ${GECKO_VERSION} installers. Licenses: COPYING.LIB and THIRD_PARTY_LICENSES.md inside the archive. Bundled x86_64 libraries come from Gcenx's Wine 11.23 build (${LIBS_URL}). Video playback: GStreamer from conda-forge and an LGPL FFmpeg built from the source attached here (packaging/video.sh). Recipe: .github/workflows/build-wine.yml. Does not include D3DMetal."
