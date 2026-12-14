@@ -198,6 +198,29 @@ import Testing
         #expect(nav.dialog == nil)
     }
 
+    @Test func menuOffersTheUpdateBeforeQuitAndAsksFirst() {
+        var nav = navigator()
+        nav.updateVersion = "0.2.0"
+        press(&nav, .menu)
+        #expect(nav.dialog?.options == [.home, .library, .update, .quit])
+        press(&nav, .right)
+        #expect(nav.handle(.confirm) == nil)
+        #expect(nav.dialog?.kind == .confirmUpdate(version: "0.2.0"))
+        #expect(nav.dialog?.options == [.update, .cancel])
+        #expect(nav.handle(.confirm) == .installUpdate)
+        #expect(nav.dialog == nil)
+    }
+
+    @Test func cancellingTheUpdateKeepsItInTheMenu() {
+        var nav = navigator()
+        nav.updateVersion = "0.2.0"
+        nav.present(.confirmUpdate(version: "0.2.0"))
+        press(&nav, .down)
+        #expect(nav.handle(.confirm) == nil)
+        press(&nav, .menu)
+        #expect(nav.dialog?.options.contains(.update) == true)
+    }
+
     @Test func menuHomeClosesPageAndLeavesLibrary() {
         var nav = navigator()
         openLibrary(&nav)

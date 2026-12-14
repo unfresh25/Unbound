@@ -132,6 +132,36 @@
         }
       }
     },
+    "Actualizando Unbound…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating Unbound…"
+          }
+        }
+      }
+    },
+    "Actualizar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        }
+      }
+    },
+    "Actualizar a Unbound %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update to Unbound %@"
+          }
+        }
+      }
+    },
     "Ahora no" : {
       "localizations" : {
         "en" : {
@@ -212,12 +242,32 @@
         }
       }
     },
+    "Buscando actualizaciones…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking for updates…"
+          }
+        }
+      }
+    },
     "Buscando el juego…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Looking for the game…"
+          }
+        }
+      }
+    },
+    "Buscar actualizaciones…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for Updates…"
           }
         }
       }
@@ -288,6 +338,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close %@ before uninstalling it"
+          }
+        }
+      }
+    },
+    "Cierra el juego antes de actualizar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close the game before updating."
           }
         }
       }
@@ -388,6 +448,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloading Steam…"
+          }
+        }
+      }
+    },
+    "Descargando Unbound %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading Unbound %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Descargando Unbound %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading Unbound %@…"
           }
         }
       }
@@ -1002,6 +1082,26 @@
         }
       }
     },
+    "No se pudo actualizar Unbound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update Unbound."
+          }
+        }
+      }
+    },
+    "No se pudo buscar actualizaciones." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check for updates."
+          }
+        }
+      }
+    },
     "No se pudo copiar D3DMetal" : {
       "localizations" : {
         "en" : {
@@ -1182,6 +1282,16 @@
         }
       }
     },
+    "Preparando la actualización…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the update…"
+          }
+        }
+      }
+    },
     "Preparando…" : {
       "localizations" : {
         "en" : {
@@ -1282,6 +1392,16 @@
         }
       }
     },
+    "Se descarga y Unbound se cierra y se vuelve a abrir. Si Steam está abierto, también se cierra." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbound downloads it, closes and opens again. If Steam is open, it closes too."
+          }
+        }
+      }
+    },
     "Si lo cierras ahora, la descarga se pausará." : {
       "localizations" : {
         "en" : {
@@ -1328,6 +1448,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Steam is downloading"
+          }
+        }
+      }
+    },
+    "Steam está descargando. Actualiza cuando termine." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam is downloading. Update when it finishes."
           }
         }
       }
@@ -1442,6 +1572,26 @@
         }
       }
     },
+    "Termina la instalación antes de actualizar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish the installation before updating."
+          }
+        }
+      }
+    },
+    "Tienes la última versión de Unbound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have the latest version of Unbound."
+          }
+        }
+      }
+    },
     "Todo listo" : {
       "localizations" : {
         "en" : {
@@ -1488,6 +1638,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unbound"
+          }
+        }
+      }
+    },
+    "Unbound %@ está disponible. Actualízalo desde el menú." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbound %@ is available. Update it from the menu."
           }
         }
       }

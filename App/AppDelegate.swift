@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(didBecomeKey), name: NSWindow.didBecomeKeyNotification, object: nil)
         // SwiftUI may have made the window key before the app finished launching.
         if let window = Self.consoleWindow, window.isKeyWindow { enterFullScreen(window) }
+        model.updater.start()
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(willPowerOff), name: NSWorkspace.willPowerOffNotification, object: nil)
     }

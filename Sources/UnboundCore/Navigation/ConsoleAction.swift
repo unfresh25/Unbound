@@ -75,6 +75,8 @@ public enum DialogKind: Sendable, Equatable {
     case addGame([InstallerFile])
     /// Uninstalling a Windows game deletes it with its saved games: asked first.
     case confirmUninstall(itemID: String)
+    /// Updating Unbound closes it and opens it again: asked first.
+    case confirmUpdate(version: String)
 }
 
 public enum DialogOption: Sendable, Equatable {
@@ -82,6 +84,8 @@ public enum DialogOption: Sendable, Equatable {
     case openSteam, closeSteam, quit
     /// Adding Apple's D3DMetal, for DirectX 12 games.
     case directX12
+    /// Updating Unbound itself.
+    case update
     case playAnyway, cancel, back
     case restartSteam, closeAnyway
     /// An installer of the `addGame` panel, by its place in the list.
@@ -122,6 +126,8 @@ public enum ConsoleCommand: Sendable, Equatable {
     case switchCopy(String)
     /// Show how to add D3DMetal.
     case setUpD3DMetal
+    /// Download the newer Unbound and reopen with it.
+    case installUpdate
     case quit
     case dismissOpening
     /// Look for installers to offer.

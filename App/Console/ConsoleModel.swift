@@ -41,6 +41,8 @@ final class ConsoleModel {
     let input = InputController()
     /// The first-launch setup and the D3DMetal guide.
     let setup: SetupModel
+    /// Newer versions of Unbound itself.
+    let updater = AppUpdater()
 
     @ObservationIgnored let paths: AppPaths
     @ObservationIgnored private let runner: SystemProcessRunner
@@ -99,6 +101,7 @@ final class ConsoleModel {
         runner = SystemProcessRunner()
         setup = SetupModel(paths: paths, runner: runner)
         setup.console = self
+        updater.console = self
         input.onAction = { [weak self] action in self?.handle(action) }
         input.onAnyInput = { [weak self] in self?.noteInput() }
         let center = NotificationCenter.default
@@ -628,6 +631,8 @@ final class ConsoleModel {
                 }
             case .setUpD3DMetal:
                 setup.showGuide()
+            case .installUpdate:
+                await updater.install()
             case .quit:
                 NSApp.terminate(nil)
             case .installSteam:
@@ -730,7 +735,7 @@ final class ConsoleModel {
     }
 
     /// A notice that goes away on its own.
-    private func flash(_ text: String) {
+    func flash(_ text: String) {
         guard !isQuitting else { return }
         notice = text
         Task {
@@ -858,6 +863,36 @@ final class ConsoleModel {
         let gameRunning = await gameIsRunning()
         return QuitPlan(steamRunning: steamIsRunning, downloading: steamIsDownloading, gameRunning: gameRunning,
                         watchedGameRunning: watchedWindowsGameRunning, systemShuttingDown: systemShuttingDown)
+    }
+
+    // MARK: - Updating Unbound
+
+    /// The newer Unbound the menu offers; nil when there is none.
+    var updateVersion: String? {
+        get { navigator.updateVersion }
+        set { navigator.updateVersion = newValue }
+    }
+
+    /// Asks whether to update now, unless something else has the screen.
+    func offerUpdate(_ version: String) {
+        guard !isInstallingSteam, gameInstall == nil, !setup.isShowing else {
+            flash(String(localized: "Unbound \(version) está disponible. Actualízalo desde el menú."))
+            return
+        }
+        navigator.present(.confirmUpdate(version: version))
+    }
+
+    /// Why Unbound can't close and reopen now; nil when it can.
+    func updateBlocker() async -> String? {
+        if isInstallingSteam || gameInstall != nil || setup.isShowing {
+            return String(localized: "Termina la instalación antes de actualizar.")
+        }
+        if tracker.isWatching { return String(localized: "Cierra el juego antes de actualizar.") }
+        return switch await quitPlan(systemShuttingDown: false) {
+        case .waitForGame: String(localized: "Cierra el juego antes de actualizar.")
+        case .waitForDownload: String(localized: "Steam está descargando. Actualiza cuando termine.")
+        case .closeSteamThenQuit, .quitNow: nil
+        }
     }
 
     // MARK: - Installing Steam

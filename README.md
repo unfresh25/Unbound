@@ -2,7 +2,15 @@
 
 App libre para jugar juegos de Windows en Macs con Apple Silicon, con una biblioteca estilo consola que también reúne tus juegos de Mac.
 
-> **En desarrollo.** Todavía no hay una versión para descargar: por ahora hay que compilarla.
+## Descargar
+
+1. Baja el `.dmg` de la [última versión](https://github.com/unfresh25/Unbound/releases/latest), ábrelo y arrastra Unbound a Aplicaciones.
+2. Abre Unbound. macOS avisará de que no pudo verificarlo: cierra el aviso.
+3. Ve a **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el mensaje sobre Unbound y pulsa **Abrir igualmente**.
+
+Solo hace falta la primera vez. El aviso sale porque Unbound no está notarizado por Apple: eso exige una cuenta de desarrollador de pago. El código es público, y también puedes [compilarlo](#compilar).
+
+Unbound busca versiones nuevas una vez al día, sin enviar datos de tu Mac. Cuando hay una, aparece «Actualizar» en el menú. Cada actualización va firmada, y Unbound rechaza las que no llevan su firma.
 
 ## Qué hace
 
@@ -54,7 +62,9 @@ xcodebuild -project Unbound.xcodeproj -scheme Unbound -derivedDataPath .build/ap
 open .build/app/Build/Products/Debug/Unbound.app
 ```
 
-Las pruebas se ejecutan con `swift test`.
+Las pruebas se ejecutan con `swift test`. Las compilaciones de desarrollo no se actualizan solas.
+
+El `.dmg` se hace con [`scripts/release.sh`](scripts/release.sh).
 
 ## El Wine de Unbound
 
@@ -62,7 +72,7 @@ Se compila en GitHub Actions con el código fuente que CodeWeavers publica de Cr
 
 ## Licencias
 
-El código de Unbound tiene [licencia MIT](LICENSE). Wine y las bibliotecas que lo acompañan conservan las suyas, sobre todo LGPL: están en [THIRD_PARTY_LICENSES.md](packaging/THIRD_PARTY_LICENSES.md).
+El código de Unbound tiene [licencia MIT](LICENSE). Sparkle, Wine y las bibliotecas que lo acompañan conservan las suyas: están en [THIRD_PARTY_LICENSES.md](packaging/THIRD_PARTY_LICENSES.md).
 
 ## Avisos
 

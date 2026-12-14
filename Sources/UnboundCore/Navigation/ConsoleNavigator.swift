@@ -25,6 +25,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
     public private(set) var macSteamInstalled = false
     /// The menu offers to add D3DMetal, while it isn't there.
     public var offersDirectX12 = false
+    /// The newer Unbound the menu offers to install; nil when there is none.
+    public var updateVersion: String?
     public private(set) var antiCheat: Set<String> = []
     /// Games that come from Mac Steam.
     public private(set) var macGames: Set<String> = []
@@ -277,7 +279,8 @@ public struct ConsoleNavigator: Sendable, Equatable {
 
     private func options(for kind: DialogKind) -> [DialogOption] {
         switch kind {
-        case .menu: offersDirectX12 ? [.home, .library, .directX12, .quit] : [.home, .library, .quit]
+        case .menu:
+            [.home, .library] + (offersDirectX12 ? [.directX12] : []) + (updateVersion == nil ? [] : [.update]) + [.quit]
         case .antiCheat: [.playAnyway, .cancel]
         case .opening: [.back]
         case .openFailed(let id): macApps.contains(id) || windowsGames.contains(id) ? [.back] : [.openSteam, .back]
@@ -286,6 +289,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case .storeOptions: [.openSteam, .closeSteam]
         case .addGame(let installers): installers.indices.map(DialogOption.installer) + [.chooseFile, .cancel]
         case .confirmUninstall: [.uninstall, .cancel]
+        case .confirmUpdate: [.update, .cancel]
         }
     }
 
@@ -487,6 +491,9 @@ public struct ConsoleNavigator: Sendable, Equatable {
             case .home:
                 openHome()
                 return nil
+            case .update where dialog.kind == .menu:
+                if let updateVersion { present(.confirmUpdate(version: updateVersion)) }
+                return nil
             default: break
             }
             return command(for: option, in: dialog.kind)
@@ -513,6 +520,7 @@ public struct ConsoleNavigator: Sendable, Equatable {
         case (.openSteam, _): .openSteam
         case (.closeSteam, _), (.closeAnyway, _): .closeSteam
         case (.directX12, _): .setUpD3DMetal
+        case (.update, .confirmUpdate): .installUpdate
         case (.quit, _): .quit
         case (.playAnyway, .antiCheat(let id)), (.playAnyway, .foreignSteam(let id)): .forcePlay(id)
         case (.restartSteam, .foreignSteam(let id)): .restartSteamAndPlay(id)

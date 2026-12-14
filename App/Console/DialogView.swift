@@ -122,6 +122,9 @@ struct DialogView: View {
         case .confirmUninstall(let id):
             Copy(title: String(localized: "¿Desinstalar \(name(id))?"),
                  message: String(localized: "Se borrarán el juego y sus partidas guardadas."))
+        case .confirmUpdate(let version):
+            Copy(title: String(localized: "Actualizar a Unbound \(version)"),
+                 message: String(localized: "Se descarga y Unbound se cierra y se vuelve a abrir. Si Steam está abierto, también se cierra."))
         case .menu, .opening, .storeOptions:
             Copy(title: "Unbound", message: nil)  // drawn elsewhere
         }
@@ -147,6 +150,7 @@ struct DialogView: View {
         case .home: "Inicio"
         case .library: "Biblioteca"
         case .directX12: "DirectX 12"
+        case .update: "Actualizar"
         case .openSteam: "Abrir Steam"
         case .closeSteam: "Cerrar Steam"
         case .quit: "Salir de Unbound"

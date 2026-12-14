@@ -13,6 +13,10 @@ struct UnboundApp: App {
         .defaultSize(width: 1280, height: 800)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Buscar actualizaciones…") { appDelegate.model.updater.check() }
+                    .disabled(!appDelegate.model.updater.isAvailable)
+            }
             CommandMenu("Desarrollador") {
                 OpenDeveloperWindowButton()
             }

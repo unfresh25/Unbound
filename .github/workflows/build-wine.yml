@@ -172,6 +172,6 @@ jobs:
         run: |
           TAG="wine-cx-${CX_VERSION}-${BUILD_REV}"
           cp cx.tar.gz "crossover-sources-${CX_VERSION}.tar.gz"  # corresponding source (LGPL)
-          gh release create "$TAG" "$ASSET" "$ASSET.sha256" "crossover-sources-${CX_VERSION}.tar.gz" deps/video/ffmpeg-*.tar.xz --target "$GITHUB_SHA" \
+          gh release create "$TAG" "$ASSET" "$ASSET.sha256" "crossover-sources-${CX_VERSION}.tar.gz" deps/video/ffmpeg-*.tar.xz --target "$GITHUB_SHA" --latest=false \
             --title "Wine (CrossOver ${CX_VERSION}) build ${BUILD_REV}" \
             --notes "Wine compiled from CodeWeavers' CrossOver ${CX_VERSION} sources (LGPL), attached here as crossover-sources-${CX_VERSION}.tar.gz (sha256 ${CX_SHA256}), plus Unbound's patches in patches/wine/ at this release's commit. Includes Wine Mono ${MONO_VERSION} and Wine Gecko ${GECKO_VERSION} installers. Licenses: COPYING.LIB and THIRD_PARTY_LICENSES.md inside the archive. Bundled x86_64 libraries come from Gcenx's Wine 11.23 build (${LIBS_URL}). Video playback: GStreamer from conda-forge and an LGPL FFmpeg built from the source attached here (packaging/video.sh). Recipe: .github/workflows/build-wine.yml. Does not include D3DMetal."

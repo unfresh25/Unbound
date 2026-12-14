@@ -64,6 +64,10 @@ To get the exact source a library in this table was built from, use the MacPorts
 
 ## In the Unbound app
 
+### Sparkle
+
+Unbound updates itself with Sparkle 2.11.0, unmodified (MIT, with parts under BSD-2-Clause, zlib and MIT licenses). https://sparkle-project.org. Full text: `App/Licenses/Sparkle.txt`, inside the app as `Sparkle.txt`.
+
 ### Hugeicons (free icons)
 
 The app's icons (`App/Assets.xcassets/icon-*`) come from Hugeicons' free set, `@hugeicons/core-free-icons`, exported with `scripts/export-hugeicons.mjs`. https://hugeicons.com
